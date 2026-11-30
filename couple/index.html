@@ -4,6 +4,10 @@
 <head>
 <meta charset="utf-8">
 <base target="_top">
+<script>
+window.__errs = [];
+window.addEventListener('error', function(e){ try{ window.__errs.push((e.message||'오류') + (e.lineno?(' @'+e.lineno):'')); var el = document.getElementById('lgErr'); if(el){ el.hidden = false; el.textContent = '⚠️ ' + window.__errs.join(' / '); } }catch(x){} });
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#ff7aa2">
 <title>💕 우리 캘린더</title>
@@ -338,6 +342,8 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
       <input id="pin" type="password" inputmode="numeric" placeholder="비밀번호" autocomplete="current-password">
       <button class="btn full" onclick="doLogin()">들어가기</button>
     </div>
+    <div id="lgErr" hidden style="color:#d6312d;font-size:12px;margin-top:10px;word-break:break-all"></div>
+    <div id="lgVer" style="color:#aaa;font-size:11px;margin-top:10px">화면 불러오는 중… (이 글이 계속 보이면 스크립트 오류)</div>
     <div id="lgWho" hidden>
       <p style="margin:0 0 8px">누구세요? 🙂</p>
       <div class="whopick">
@@ -387,14 +393,14 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.0.0';
+const FRONT_VER = 'v3.0.2';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
-let EXEC = window.EXEC_URL || '';
+let APP_EXEC = window.EXEC_URL || '';
 if(!IS_GAS){
   const m = location.hash.match(/[#&]s=([^&]+)/);
-  if(m){ try{ EXEC = decodeURIComponent(m[1]); }catch(e){} LS.set('cp_exec', EXEC); try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
-  else EXEC = LS.get('cp_exec') || '';
+  if(m){ try{ APP_EXEC = decodeURIComponent(m[1]); }catch(e){} LS.set('cp_exec', APP_EXEC); try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
+  else APP_EXEC = LS.get('cp_exec') || '';
 }
 const S = { pin:null, me:null, d:null, tab:'home', ym:null, sel:null, wcat:'전체', thumb:{}, full:{}, pb:{}, db:{}, evBack:null, us:'q', more:'wish', local:[], reqSeq:0, applied:0 };
 const KINDS = { '일정':'📌', '데이트':'💑', '기념일':'💝', '생일':'🎂', '여행':'✈️' };
@@ -542,8 +548,8 @@ function openTheme(){
 const key = () => S.pin + '\n' + (S.me||'');   // 서버에 '누가' 보는지 같이 전달
 function api(fn, ...a){
   if(IS_GAS) return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
-  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(EXEC)) return Promise.reject(new Error('서버 주소가 없어요'));
-  return fetch(EXEC, {method:'POST', body: JSON.stringify({fn, args:a}), redirect:'follow'})
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(APP_EXEC)) return Promise.reject(new Error('서버 주소가 없어요'));
+  return fetch(APP_EXEC, {method:'POST', body: JSON.stringify({fn, args:a}), redirect:'follow'})
     .then(r=>{ if(!r.ok) throw new Error('서버 연결 실패 (' + r.status + ')'); return r.json(); })
     .then(j=>{ if(!j || !j.ok) throw new Error((j && j.error) || '서버 오류'); return j.data; },
           e=>{ throw new Error(/fetch|network/i.test(String(e && e.message)) ? '인터넷 연결을 확인해 주세요' : (e.message || e)); });
@@ -601,7 +607,7 @@ function coverOf(ds){
 
 /* ───────── 스티커 ───────── */
 /* 한국 데이트 스티커 (직접 그린 그림) — 값은 '@아이디' 로 저장, 글 속에서는 :이름: 으로 들어감 */
-const CST = (()=>{
+const STK_ART = (()=>{
   const K = '#4a3428', o = `stroke="${K}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"`;
   const T = (x,y,t,s,c) => `<text x="${x}" y="${y}" font-size="${s}" font-weight="900" fill="${c}" text-anchor="middle" font-family="sans-serif">${t}</text>`;
   const d = {
@@ -687,9 +693,9 @@ const CST = (()=>{
 })();
 
 // 스티커 하나 → 화면용 (그림 스티커는 이미지로)
-const sv = v => { const c = CST[v]; return c ? `<img class="csti" src="${c.src}" alt="${c.n}">` : esc(v); };
+const stkHtml = v => { const c = STK_ART[v]; return c ? `<img class="csti" src="${c.src}" alt="${c.n}">` : esc(v); };
 // 글 속의 :이름: → 그림 스티커
-const rt = t => esc(t).replace(/:([가-힣0-9]{1,5}):/g, (m, n) => CST._byName[n] ? sv(CST._byName[n]) : m);
+const richTxt = t => esc(t).replace(/:([가-힣0-9]{1,5}):/g, (m, n) => STK_ART._byName[n] ? stkHtml(STK_ART._byName[n]) : m);
 const STK = {
   '코스':  '@hiking @walk ⛰️ 🥾 🌳 🚴 @jjim @hangang @karaoke 🎬 🍿 🎮 🔐 🎳 🎡 🎢 ⛺ 🚗 🛍️ 📸 ☕ 🧺 🏊',
   '먹방':  '@samgyeop @gopchang @dakbal @tteok @jokbal @mala @gimbap @chimaek 🍗 🥩 🍣 🍜 🍕 🍔 🌮 🍝 🦀 🍰 🧁 🍩 🍦 🍞',
@@ -703,13 +709,13 @@ const STK = {
 };
 function stickerBox(t){
   return `<div class="sbox">${Object.entries(STK).map(([k,v])=>`<div class="sbh">${k}</div><div class="sbg">${
-    v.split(' ').map(e=>`<button type="button" class="stkf ${CST[e]?'cbt':''}" onclick="pickSt('${t}','${e}')">${sv(e)}${CST[e]?`<small>${CST[e].n}</small>`:''}</button>`).join('')}</div>`).join('')}</div>`;
+    v.split(' ').map(e=>`<button type="button" class="stkf ${STK_ART[e]?'cbt':''}" onclick="pickSt('${t}','${e}')">${stkHtml(e)}${STK_ART[e]?`<small>${STK_ART[e].n}</small>`:''}</button>`).join('')}</div>`).join('')}</div>`;
 }
 function pickSt(t, e){
   if(t==='cpS') return cpSt(e);
   const el = $('#'+t); if(!el) return;
   if(el.tagName==='TEXTAREA'){
-    if(CST[e]) e = ':' + CST[e].n + ':';   // 글 속에는 :소주: 처럼 들어가고, 보여줄 때 그림으로 바뀜
+    if(STK_ART[e]) e = ':' + STK_ART[e].n + ':';   // 글 속에는 :소주: 처럼 들어가고, 보여줄 때 그림으로 바뀜
     const foc = document.activeElement === el, s = foc ? (el.selectionStart ?? el.value.length) : el.value.length, en = foc ? (el.selectionEnd ?? s) : s;
     el.value = el.value.slice(0,s) + e + el.value.slice(en);
     el.selectionStart = el.selectionEnd = s + e.length;
@@ -785,6 +791,7 @@ async function doLogin(saved){
     } else enterApp();
   }catch(e){
     LS.del('cp_pin'); $('#lgPin').hidden=false;
+    const le = $('#lgErr'); if(le){ le.hidden = false; le.textContent = '⚠️ ' + (e.message||e); }
     toast('⚠️ ' + (e.message||e));
   }finally{ loading(false); }
 }
@@ -820,7 +827,7 @@ function syncing(on){ const b = $('#rfBtn'); if(b) b.classList.toggle('spin', on
 function softRender(){
   const a = document.activeElement;
   if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#main').contains(a)){ a.addEventListener('blur', ()=>setTimeout(softRender, 50), {once:true}); return; }
-  if((S.voice || REC) && S.tab === 'us') return;
+  if((S.voice || VOICE_REC) && S.tab === 'us') return;
   render();
 }
 
@@ -895,8 +902,8 @@ function renderHome(){
 function dayRow(ds){
   const r = dayOf(ds)||{}, cov = coverOf(ds), n = photosOn(ds).length, d = pd(ds);
   return `<div class="drow" onclick="openDay('${ds}')">
-    <div class="dthumb ${cov?'ph':'stkf'}" ${cov?`data-f="${cov}"`:''}>${cov?'':sv(r['스티커']||'📝')}</div>
-    <div class="tt"><b>${r['스티커']&&cov?sv(r['스티커'])+' ':''}${esc(r['제목']||kdate(d))}</b><small>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} · ${n?`사진 ${n}장`:'기록'}</small></div><span class="muted">›</span></div>`;
+    <div class="dthumb ${cov?'ph':'stkf'}" ${cov?`data-f="${cov}"`:''}>${cov?'':stkHtml(r['스티커']||'📝')}</div>
+    <div class="tt"><b>${r['스티커']&&cov?stkHtml(r['스티커'])+' ':''}${esc(r['제목']||kdate(d))}</b><small>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} · ${n?`사진 ${n}장`:'기록'}</small></div><span class="muted">›</span></div>`;
 }
 
 /* ── 캘린더: 대표사진 · 스티커가 날짜 칸에 표시 ── */
@@ -912,8 +919,8 @@ function renderCal(){
                    ...(S.d.capsules||[]).filter(c=>c['열람일']===ds).map(c=>({t:'💌캡슐', w:c['작성자']}))];
     const cov = coverOf(ds), r = dayOf(ds), stk = r && r['스티커'];
     let mark;
-    if(cov) mark = `<div class="cm ph" data-f="${cov}">${stk?`<span class="cst stkf">${sv(stk)}</span>`:''}</div>`;
-    else if(stk) mark = `<div class="cm stk stkf">${sv(stk)}</div>`;
+    if(cov) mark = `<div class="cm ph" data-f="${cov}">${stk?`<span class="cst stkf">${stkHtml(stk)}</span>`:''}</div>`;
+    else if(stk) mark = `<div class="cm stk stkf">${stkHtml(stk)}</div>`;
     else if(hasRec(r)) mark = `<div class="cm stk stkf">📝</div>`;
     else mark = d.getMonth()===m ? `<div class="cm empty"></div>` : `<div class="cm"></div>`;
     const max = (cov||stk) ? 1 : 2;
@@ -949,13 +956,13 @@ function openDay(ds){
   const ordered = cov ? [ps.find(p=>p['파일ID']===cov), ...ps.filter(p=>p['파일ID']!==cov)] : ps;
   const evs = [...milestonesOn(ds).map(x=>`<div class="ev"><div class="ic stkf">${x.ic}</div><div class="tt"><b>${esc(x.t)}</b></div></div>`),
                ...eventsOn(ds).map(e=>`<div class="ev" onclick="openEvent('${e.ID}',null,null,'${ds}')"><div class="ic stkf">${KINDS[e['종류']]||'📌'}</div><div class="tt"><b><span class="dot w${e['작성자']}"></span>${esc(e['제목'])}</b>${e['메모']?`<small>${esc(e['메모'])}</small>`:''}</div></div>`)];
-  openModal(`<div class="dayhd"><div class="dstk stkf">${sv(r['스티커']||'🗓️')}</div>
+  openModal(`<div class="dayhd"><div class="dstk stkf">${stkHtml(r['스티커']||'🗓️')}</div>
       <div><div class="muted">${d.getFullYear()}년 ${kdate(d)} · ${lunarLabel_(ds)}${dn>0?` · 우리 ${dn.toLocaleString()}일째`:''}</div><h2>${esc(r['제목']||'제목 없는 하루')}</h2></div>
       <button class="x" onclick="closeModal()">✕</button></div>
     ${ps.length?`<div class="muted" style="margin:12px 0 6px">🔗 연결된 사진 ${ps.length}장 · 사진을 눌러 대표사진 지정 <button class="muted" style="float:right;color:var(--acc);font-weight:700" onclick="downloadPhotos(${esc(JSON.stringify(ps.map(p=>p.ID)))})">💾 전체 저장</button></div>
       <div class="collage">${ordered.map(p=>`<div class="ph ${p.local?'up':''}" data-f="${p['파일ID']}" onclick="viewPhoto('${p.ID}','${ds}')">${p['파일ID']===cov?'<span class="cvb">대표</span>':''}</div>`).join('')}</div>`
       :`<div class="empty" style="padding:14px 0">아직 이 날의 사진이 없어요 📷</div>`}
-    <div class="diary">${['1','2'].map(c=>`<div class="dbub w${c}"><b class="who${c}">${esc(nm(c))}</b>${r['글'+c]?rt(r['글'+c]):`<span class="muted">${c===S.me?'이 날의 기록을 남겨보세요 ✍️':'아직 기록이 없어요'}</span>`}</div>`).join('')}</div>
+    <div class="diary">${['1','2'].map(c=>`<div class="dbub w${c}"><b class="who${c}">${esc(nm(c))}</b>${r['글'+c]?richTxt(r['글'+c]):`<span class="muted">${c===S.me?'이 날의 기록을 남겨보세요 ✍️':'아직 기록이 없어요'}</span>`}</div>`).join('')}</div>
     <div class="lbl">📍 다녀온 곳 <button class="lnk" onclick="openPlaceForm({'날짜':'${ds}'})">+ 추가</button></div>
     ${placesOn(ds).length?`<div class="places">${placesOn(ds).map(p=>`<button onclick="showPlace('${p.ID}')">${esc(p['이모지']||'📍')} ${esc(p['이름'])}</button>`).join('')}</div>`:'<div class="muted" style="font-size:12px">지도에 남긴 장소가 없어요</div>'}
     ${evs.length?`<div class="lbl">일정 · 기념일</div>${evs.join('')}`:''}
@@ -997,7 +1004,7 @@ async function delEvent(id){ if(!confirm('삭제할까요?')) return; await muta
 const mmss = s => { s = Math.round(Number(s)||0); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
 function memoHtml(m){
   const v = m['음성ID'] ? `<button class="vbtn" data-v="${esc(m['음성ID'])}" onclick="playVoice('${esc(m['음성ID'])}','${esc(m['음성형식']||'')}',this)"><span class="vi">▶</span> 음성 쪽지${Number(m['음성길이'])>0?' · '+mmss(m['음성길이']):''}</button>` : '';
-  return `<div class="memo w${m['작성자']} ${m['핀']==='Y'?'pinned':''}">${v}${m['내용']?`<div class="mt">${rt(m['내용'])}</div>`:''}
+  return `<div class="memo w${m['작성자']} ${m['핀']==='Y'?'pinned':''}">${v}${m['내용']?`<div class="mt">${richTxt(m['내용'])}</div>`:''}
     <div class="mf"><span><b class="who${m['작성자']}">${esc(nm(m['작성자']))}</b> · ${esc(m['등록일시'])}</span>
     <span><button onclick="mutate('pinMemo','${m.ID}')" title="고정">${m['핀']==='Y'?'📌':'📍'}</button>${m['작성자']===S.me?`<button onclick="delMemo('${m.ID}')">🗑️</button>`:''}</span></div></div>`;
 }
@@ -1019,9 +1026,9 @@ function renderMemo(){
 }
 function voiceMenu(){ const m = $('#mVm'); m.hidden = !m.hidden; }
 const CAN_REC = !IS_GAS && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-let REC = null;
+let VOICE_REC = null;
 async function recStart(){
-  if(REC) return;
+  if(VOICE_REC) return;
   let stream;
   try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
   catch(e){ return toast('🎙️ 마이크를 쓸 수 없어요 — 브라우저에서 마이크 권한을 허용해 주세요'); }
@@ -1030,18 +1037,18 @@ async function recStart(){
   const chunks = [], at = Date.now();
   mr.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = ()=>{
-    stream.getTracks().forEach(t=>t.stop()); clearInterval(REC && REC.t); REC = null;
+    stream.getTracks().forEach(t=>t.stop()); clearInterval(VOICE_REC && VOICE_REC.t); VOICE_REC = null;
     const b = $('#recBox'); if(b) b.hidden = true;
     const type = (mr.mimeType || mt || 'audio/webm').split(';')[0], blob = new Blob(chunks, {type});
     if(!blob.size) return toast('녹음이 비어 있어요');
     if(S.tab !== 'us' || S.us !== 'memo') go('memo');
     useVoiceFile(new File([blob], 'rec.' + (type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm'), {type}), Math.round((Date.now()-at)/1000));
   };
-  REC = {mr, t: setInterval(()=>{ const el = $('#recT'), s = (Date.now()-at)/1000; if(el) el.textContent = mmss(s); if(s > 300) recStop(); }, 250)};
+  VOICE_REC = {mr, t: setInterval(()=>{ const el = $('#recT'), s = (Date.now()-at)/1000; if(el) el.textContent = mmss(s); if(s > 300) recStop(); }, 250)};
   mr.start(1000);
   $('#recBox').hidden = false; $('#recT').textContent = '0:00';
 }
-function recStop(){ if(REC && REC.mr.state !== 'inactive') REC.mr.stop(); }
+function recStop(){ if(VOICE_REC && VOICE_REC.mr.state !== 'inactive') VOICE_REC.mr.stop(); }
 function voicePrev(){
   const v = S.voice; if(!v) return '';
   return `<div class="vprev"><audio controls preload="metadata" src="${v.url}"></audio><div class="row" style="align-items:center"><span class="muted" style="flex:1;font-size:12px">🎙️ ${v.sec?mmss(v.sec)+' · ':''}${(v.file.size/1048576).toFixed(1)}MB</span><button class="btn gray" style="flex:0 0 auto" onclick="clearVoice()">✕ 빼기</button></div></div>`;
@@ -1120,7 +1127,7 @@ function renderAlbum(){
     const mk = ds.slice(0,7);
     if(mk!==mon){ mon = mk; h += `<div class="mon">${mk.replace('-','년 ')}월</div>`; }
     const r = dayOf(ds)||{}, ps = photosOn(ds);
-    h += `<div class="dh" onclick="openDay('${ds}')"><span>${r['스티커']?`<span class="stkf">${sv(r['스티커'])}</span> `:''}${kdate(pd(ds))}${r['제목']?' · '+esc(r['제목']):''}</span><span>${ps.length}장 ›</span></div>
+    h += `<div class="dh" onclick="openDay('${ds}')"><span>${r['스티커']?`<span class="stkf">${stkHtml(r['스티커'])}</span> `:''}${kdate(pd(ds))}${r['제목']?' · '+esc(r['제목']):''}</span><span>${ps.length}장 ›</span></div>
       <div class="pgrid">${ps.map(p=>`<div class="ph loading" data-f="${p['파일ID']}" onclick="viewPhoto('${p.ID}','${ds}')"></div>`).join('')}</div>`;
   });
   $('#main').innerHTML = h; loadThumbs();
@@ -1257,7 +1264,7 @@ function quickStickers(){
 function openComposer(ds, pickNow, docs){
   const r = dayOf(ds) || {};
   S.cp = {ds, items:[], cl:[], dirty:false, dateTouched:false};
-  openModal(`<div class="dayhd"><div class="dstk stkf" id="cpSv">${sv(r['스티커']||'📝')}</div>
+  openModal(`<div class="dayhd"><div class="dstk stkf" id="cpSv">${stkHtml(r['스티커']||'📝')}</div>
       <div style="flex:1;min-width:0"><div class="muted">기록하기 · 사진과 글을 한 번에</div><input type="date" id="cpD" value="${ds}" onchange="cpDate(this.value,true)" style="margin-top:4px"></div>
       <button class="x" onclick="closeModal()">✕</button></div>
     <div class="lbl">📷 사진 <span class="muted" id="cpPn"></span></div>
@@ -1276,14 +1283,14 @@ function openComposer(ds, pickNow, docs){
   if(pickNow) cpPick(docs);
 }
 // 대표 스티커 고르기 (빠른 줄 + 전체 상자 공통)
-function cpQuick(){ const v = $('#cpS').value; $('#cpQ').innerHTML = quickStickers().map(e=>`<button type="button" class="stkf ${e===v?'on':''}" onclick="cpSt('${e}')">${sv(e)}</button>`).join(''); }
-function cpSt(e){ const el=$('#cpS'); el.value = el.value===e ? '' : e; $('#cpSv').innerHTML = sv(el.value || '📝'); S.cp.dirty = true; cpQuick(); }
+function cpQuick(){ const v = $('#cpS').value; $('#cpQ').innerHTML = quickStickers().map(e=>`<button type="button" class="stkf ${e===v?'on':''}" onclick="cpSt('${e}')">${stkHtml(e)}</button>`).join(''); }
+function cpSt(e){ const el=$('#cpS'); el.value = el.value===e ? '' : e; $('#cpSv').innerHTML = stkHtml(el.value || '📝'); S.cp.dirty = true; cpQuick(); }
 // 날짜를 바꾸면 그 날의 기록을 불러옴 (아직 아무것도 안 썼을 때만)
 function cpDate(ds, byUser){
   const C = S.cp; if(!ds) return;
   if(byUser) C.dateTouched = true;
   C.ds = ds; $('#cpD').value = ds;
-  if(!C.dirty){ const r = dayOf(ds)||{}; $('#cpT').value = r['제목']||''; $('#cpW').value = r['글'+S.me]||''; $('#cpS').value = r['스티커']||''; $('#cpSv').innerHTML = sv(r['스티커']||'📝'); cpQuick(); }
+  if(!C.dirty){ const r = dayOf(ds)||{}; $('#cpT').value = r['제목']||''; $('#cpW').value = r['글'+S.me]||''; $('#cpS').value = r['스티커']||''; $('#cpSv').innerHTML = stkHtml(r['스티커']||'📝'); cpQuick(); }
   cpHints();
 }
 function cpPick(docs){ const fi = $(docs ? '#fileIn2' : '#fileIn'); fi.value=''; fi.onchange=()=>{ if(fi.files.length) cpAdd([...fi.files]); }; fi.click(); }
@@ -1581,7 +1588,7 @@ function openSettings(){
     <div class="row" style="margin-top:6px"><input id="m1" type="email" placeholder="${esc(nm(1))} 메일" value="${esc(st['메일1']||'')}"><input id="m2" type="email" placeholder="${esc(nm(2))} 메일" value="${esc(st['메일2']||'')}"></div>
     <button class="btn gray full" style="margin-top:6px" onclick="testNotify()">✉️ 저장하고 테스트 메일 보내기</button>
     <button class="btn gray full" style="margin-top:12px" onclick="openTheme()">🎨 테마 · 글꼴 바꾸기</button>
-    ${IS_GAS && EXEC ? `<a class="btn full" style="margin-top:8px;display:block;text-align:center;text-decoration:none" target="_blank" href="${APP_PAGE}#s=${encodeURIComponent(EXEC)}">⚡ 빠른 앱 열기 (홈 화면에 추가용)</a>
+    ${IS_GAS && APP_EXEC ? `<a class="btn full" style="margin-top:8px;display:block;text-align:center;text-decoration:none" target="_blank" href="${APP_PAGE}#s=${encodeURIComponent(APP_EXEC)}">⚡ 빠른 앱 열기 (홈 화면에 추가용)</a>
       <div class="muted" style="font-size:11px;margin-top:4px">더 빨리 열리고, 쪽지에서 바로 녹음할 수 있어요. 열린 화면에서 브라우저 메뉴 → ‘홈 화면에 추가’.</div>` : ''}
     <div class="muted" style="font-size:11px;margin-top:8px;text-align:center">화면 ${FRONT_VER} · 서버 ${esc(S.d.version||'')} · ${IS_GAS?'구글 링크':'빠른 앱'}</div>
     <div class="acts"><button class="btn gray" onclick="closeModal()">취소</button><button class="btn" onclick="saveSet()">저장</button></div>
@@ -1909,7 +1916,7 @@ function photoMarkers(pts){
     const ll = [g.la/g.ps.length, g.ln/g.ps.length]; pts.push(ll);
     const cov = g.ps.find(p=>p['파일ID']===coverOf(g.ds)) || g.ps[0], r = dayOf(g.ds) || {};
     const mk = L.marker(ll, {icon:L.divIcon({className:'pmkw', html:`<div class="pmk"><div class="ph loading" data-f="${cov['파일ID']}"></div>${g.ps.length>1?`<b>${g.ps.length}</b>`:''}</div>`, iconSize:[48,48], iconAnchor:[24,44]}), zIndexOffset:500}).addTo(LMAP);
-    mk.bindPopup(`<b>${r['스티커']?sv(r['스티커'])+' ':''}${esc(r['제목']||kdate(pd(g.ds)))}</b><br><small>${g.ds.replace(/-/g,'.')} · 사진 ${g.ps.length}장</small>
+    mk.bindPopup(`<b>${r['스티커']?stkHtml(r['스티커'])+' ':''}${esc(r['제목']||kdate(pd(g.ds)))}</b><br><small>${g.ds.replace(/-/g,'.')} · 사진 ${g.ps.length}장</small>
       <div class="ppg">${g.ps.slice(0,9).map(p=>`<div class="ph loading" data-f="${p['파일ID']}" onclick="viewPhoto('${p.ID}','${g.ds}')"></div>`).join('')}</div>
       <div class="pact"><button onclick="openDay('${g.ds}')">📖 그날 기록</button></div>`, {minWidth:200});
   });
@@ -1956,8 +1963,8 @@ function renderRep(){
   const memos = S.d.memos.filter(x=>inR(x['등록일시'])), m1 = memos.filter(x=>x['작성자']==='1').length, m2 = memos.length-m1;
   const qs = (S.d.questions||[]).filter(q=>inR(q.ID) && q['답1'] && q['답2']).length;
   const wd = S.d.wishes.filter(w=>inR(w['완료일'])).length, cu = (S.d.coupons||[]).filter(c=>inR(c['사용일'])).length;
-  const cnt = {}, add = s => { s = String(s||''); if(CST[s]) { cnt[s]=(cnt[s]||0)+1; return; }
-    (s.match(/:([가-힣0-9]{1,5}):/g)||[]).forEach(t=>{ const id = CST._byName[t.slice(1,-1)]; if(id) cnt[id]=(cnt[id]||0)+1; });
+  const cnt = {}, add = s => { s = String(s||''); if(STK_ART[s]) { cnt[s]=(cnt[s]||0)+1; return; }
+    (s.match(/:([가-힣0-9]{1,5}):/g)||[]).forEach(t=>{ const id = STK_ART._byName[t.slice(1,-1)]; if(id) cnt[id]=(cnt[id]||0)+1; });
     (s.match(/\p{Extended_Pictographic}/gu)||[]).forEach(e=>cnt[e]=(cnt[e]||0)+1); };
   days.forEach(d=>{ add(d['스티커']); add(d['글1']); add(d['글2']); }); memos.forEach(x=>add(x['내용']));
   const top = Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
@@ -1968,7 +1975,7 @@ function renderRep(){
     <div class="stats">${stat('💑',dates.size,'함께한 날')}${stat('📸',photos.length,'사진')}${stat('📖',days.length,'하루 기록')}${stat('💌',memos.length,'쪽지')}
       ${stat('💬',qs,'함께 답한 질문')}${stat('📍',places.length,'다녀온 곳')}${stat('⭐',wd,'이룬 위시')}${stat('🎟️',cu,'쓴 쿠폰')}</div>
     ${covers.length?`<div class="lbl">${label}의 장면들</div><div class="pgrid">${covers.map(f=>`<div class="ph loading" data-f="${f}"></div>`).join('')}</div>`:''}
-    ${top.length?`<div class="lbl">많이 쓴 스티커</div><div class="topst stkf">${top.map(([e,n])=>`<span>${sv(e)}<small>×${n}</small></span>`).join('')}</div>`:''}
+    ${top.length?`<div class="lbl">많이 쓴 스티커</div><div class="topst stkf">${top.map(([e,n])=>`<span>${stkHtml(e)}<small>×${n}</small></span>`).join('')}</div>`:''}
     ${memos.length?`<div class="lbl">쪽지 대결</div><div class="vs"><div class="w1" style="flex:${m1||.001}">${esc(nm(1))} ${m1}</div><div class="w2" style="flex:${m2||.001}">${m2} ${esc(nm(2))}</div></div>`:''}
     ${!dates.size && !memos.length ? '<div class="empty">이 기간엔 아직 기록이 없어요</div>' : ''}</div>`;
 }
@@ -1998,12 +2005,13 @@ function closeModal(){ $('#modal').hidden = true; }
 
 /* 시작 */
 $('#pin').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
+try{ $('#lgVer').textContent = '화면 ' + FRONT_VER + ' · ' + (IS_GAS ? (window.GAS_MODE ? '구글 링크' : '구글 링크(예비)') : '빠른 앱'); }catch(e){}
 function setExec(){
   const v = $('#execIn').value.trim();
   if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(v)) return toast('…/exec 로 끝나는 구글 링크를 넣어 주세요');
-  EXEC = v; LS.set('cp_exec', v); $('#lgExec').hidden = true; $('#lgPin').hidden = false;
+  APP_EXEC = v; LS.set('cp_exec', v); $('#lgExec').hidden = true; $('#lgPin').hidden = false;
 }
-if(!IS_GAS && !EXEC){ $('#lgExec').hidden = false; $('#lgPin').hidden = true; }
+if(!IS_GAS && !APP_EXEC){ $('#lgExec').hidden = false; $('#lgPin').hidden = true; }
 else (function(){ const p = LS.get('cp_pin'), me = LS.get('cp_me');
   if(p){ $('#lgPin').hidden = true; if(me === '1' || me === '2') quickStart(p, me); else doLogin(p); } })();
 </script>
