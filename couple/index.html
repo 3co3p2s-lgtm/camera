@@ -6,7 +6,18 @@
 <base target="_top">
 <script>
 window.__errs = [];
-window.addEventListener('error', function(e){ try{ window.__errs.push((e.message||'오류') + (e.lineno?(' @'+e.lineno):'')); var el = document.getElementById('lgErr'); if(el){ el.hidden = false; el.textContent = '⚠️ ' + window.__errs.join(' / '); } }catch(x){} });
+window.addEventListener('error', function(e){ try{
+  window.__errs.push((e.message||'오류') + (e.lineno?(' @'+e.lineno+':'+e.colno):''));
+  var show = function(){ var el = document.getElementById('lgErr'); if(!el) return; el.hidden = false;
+    var t = '⚠️ ' + window.__errs.join(' / ');
+    try{ var h = document.documentElement.outerHTML, L = h.split('\n'), sc = document.scripts, ms = sc[sc.length-1];
+      t += '\n[문서 ' + h.length + '자 / 스크립트 ' + (ms ? ms.text.length : 0) + '자 / 줄 ' + L.length + ']';
+      if(e.lineno){ for(var i = Math.max(0, e.lineno-6); i < Math.min(L.length, e.lineno+1); i++) t += '\n' + (i+1) + ': ' + L[i].slice(0, 110); }
+      t += '\n끝: ' + h.slice(-80);
+    }catch(x){}
+    el.textContent = t; el.style.whiteSpace = 'pre-wrap'; el.style.textAlign = 'left'; };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+}catch(x){} });
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#ff7aa2">
@@ -393,7 +404,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.0.2';
+const FRONT_VER = 'v3.0.3';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
 let APP_EXEC = window.EXEC_URL || '';
