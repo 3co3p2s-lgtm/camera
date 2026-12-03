@@ -406,7 +406,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.2.0';
+const FRONT_VER = 'v3.3.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -972,7 +972,7 @@ function openDay(ds){
   const evs = [...milestonesOn(ds).map(x=>`<div class="ev"><div class="ic stkf">${x.ic}</div><div class="tt"><b>${esc(x.t)}</b></div></div>`),
                ...eventsOn(ds).map(e=>`<div class="ev" onclick="openEvent('${e.ID}',null,null,'${ds}')"><div class="ic stkf">${KINDS[e['종류']]||'📌'}</div><div class="tt"><b><span class="dot w${e['작성자']}"></span>${esc(e['제목'])}</b>${e['메모']?`<small>${esc(e['메모'])}</small>`:''}</div></div>`)];
   openModal(`<div class="dayhd"><div class="dstk stkf">${stkHtml(r['스티커']||'🗓️')}</div>
-      <div><div class="muted">${d.getFullYear()}년 ${kdate(d)} · ${lunarLabel_(ds)}${dn>0?` · 우리 ${dn.toLocaleString()}일째`:''}</div><h2>${esc(r['제목']||'제목 없는 하루')}</h2></div>
+      <div><div class="muted">${d.getFullYear()}년 ${kdate(d)} · ${lunarLabel_(ds)}${dn>0?` · 우리 ${dn.toLocaleString()}일째`:''}</div><h2>${esc(r['제목']||'제목 없는 하루')}</h2>${(hasRec(r)||ps.length)?`<button class="lnk2" style="margin-top:2px" onclick="moveDayForm('${ds}')">📅 날짜 옮기기</button>`:''}</div>
       <button class="x" onclick="closeModal()">✕</button></div>
     ${ps.length?`<div class="muted" style="margin:12px 0 6px">🔗 연결된 사진 ${ps.length}장 · 사진을 눌러 대표사진 지정 <button class="muted" style="float:right;color:var(--acc);font-weight:700" onclick="downloadPhotos(${esc(JSON.stringify(ps.map(p=>p.ID)))})">💾 전체 저장</button></div>
       <div class="collage">${ordered.map(p=>`<div class="ph ${p.local?'up':''}" data-f="${p['파일ID']}" onclick="viewPhoto('${p.ID}','${ds}')">${p['파일ID']===cov?'<span class="cvb">대표</span>':''}</div>`).join('')}</div>`
@@ -984,6 +984,54 @@ function openDay(ds){
     <div class="acts"><button class="btn" onclick="openComposer('${ds}')">✏️ 기록·사진</button><button class="btn gray" onclick="openEvent(null,'${ds}',null,'${ds}')">📌 일정</button></div>`);
   $('#mb').dataset.day = ds;
   loadThumbs();
+}
+/* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
+function moveDayForm(ds){
+  const r = dayOf(ds)||{}, ps = photosOn(ds).filter(p=>!p.local), pls = placesOn(ds);
+  openModal(`<h2>📅 날짜 옮기기</h2>
+    <div class="muted">${ds.replace(/-/g,'.')} (${esc(r['제목']||'제목 없는 하루')})의 내용을 다른 날로 옮겨요</div>
+    <div class="lbl">옮길 날짜</div><input type="date" id="mvD" value="${ds}">
+    <div class="lbl">옮길 것</div>
+    ${hasRec(r)?`<label class="lchk"><input type="checkbox" id="mvR" checked> ✍️ 제목 · 스티커 · 기록</label>`:''}
+    ${ps.length?`<label class="lchk"><input type="checkbox" id="mvP" checked> 📷 사진 ${ps.length}장</label>`:''}
+    ${pls.length?`<label class="lchk"><input type="checkbox" id="mvL" checked> 📍 다녀온 곳 ${pls.length}곳</label>`:''}
+    <div class="muted" style="font-size:11px;margin-top:6px">옮길 날에 이미 기록이 있으면 빈 칸만 채우고, 글은 이어 붙여요.</div>
+    <div class="acts"><button class="btn gray" onclick="openDay('${ds}')">취소</button><button class="btn" onclick="doMoveDay('${ds}')">옮기기</button></div>`);
+}
+const nowStr = () => { const d = new Date(), z = n=>String(n).padStart(2,'0'); return `${ymd(d)} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+async function doMoveDay(from){
+  const to = $('#mvD').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(to)) return toast('날짜를 골라 주세요');
+  if(to === from) return toast('다른 날짜를 골라 주세요');
+  const mvR = $('#mvR') && $('#mvR').checked, mvP = $('#mvP') && $('#mvP').checked, mvL = $('#mvL') && $('#mvL').checked;
+  if(!mvR && !mvP && !mvL) return toast('옮길 것을 골라 주세요');
+  const r = dayOf(from)||{}, t = dayOf(to)||{}, ps = mvP ? photosOn(from).filter(p=>!p.local) : [], pls = mvL ? placesOn(from) : [];
+  closeModal(); loading(true);
+  const t0 = ++S.reqSeq; let last = null;
+  try{
+    const jobs = [];
+    ps.forEach(p=>jobs.push(()=>api('putRow', key(), '사진', {ID:p.ID, '날짜':to})));
+    pls.forEach(p=>jobs.push(()=>api('putRow', key(), '장소', {ID:p.ID, '날짜':to})));
+    await pool(jobs, 3, async j=>{ last = await j(); });
+    if(mvR || (mvP && r['대표사진'])){
+      const o = {ID:to, '수정일시':nowStr()};
+      if(mvR){
+        ['제목','스티커'].forEach(k=>{ if(!t[k] && r[k]) o[k] = r[k]; });
+        ['글1','글2'].forEach(k=>{ if(r[k]) o[k] = t[k] ? t[k] + '\n\n' + r[k] : r[k]; });
+      }
+      if(mvP && r['대표사진'] && !t['대표사진']) o['대표사진'] = r['대표사진'];
+      last = await api('putRow', key(), '하루', o);
+      // 원래 날짜에서 옮긴 것 지우기
+      const left = {ID:from};
+      if(mvR){ ['제목','스티커','글1','글2'].forEach(k=>left[k]=''); }
+      if(mvP) left['대표사진'] = '';
+      last = await api('putRow', key(), '하루', left);
+    }
+    if(t0 >= S.applied && last){ S.applied = t0; setData(last); }
+    render(); openDay(to); toast(`${+to.slice(5,7)}/${+to.slice(8)}로 옮겼어요`);
+  }catch(e){
+    toast('⚠️ ' + (e.message||e)); try{ setData(await call('getAll', true)); render(); }catch(x){}
+  }finally{ loading(false); }
 }
 /* ── 일정 편집 ── */
 function openEvent(id, date, kind, back){
