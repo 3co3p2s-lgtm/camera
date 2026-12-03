@@ -117,8 +117,8 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="step" class="hid"></div>
     <div id="palmDot" class="hid">✋</div>
     <div id="msg" style="opacity:0"></div>
-    <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bFav">☆ 즐겨찾기</button></div>
-    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.4</div></div>
+    <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bSkin">피부보호</button><button id="bFav">☆ 즐겨찾기</button></div>
+    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.5</div></div>
   </div>
   <div id="panel">
     <div id="tabs">
@@ -253,7 +253,15 @@ const FILTERS = [
   {n:'하이키', c:'흑백', sat:0, con:.9, add:[.1,.1,.1], glow:.2},
   {n:'누아르', c:'흑백', sat:0, con:1.35, vig:.4, grain:.06},
   {n:'세피아', c:'흑백', mul:[1.07,.98,.82], add:[.04,.02,0], sat:.25, con:1.0, fade:.08, grain:.03},
-].map(f => Object.assign({}, F0, f));
+].map(f => {
+  const F = Object.assign({}, F0, f);
+  const a = (F.add[0] + F.add[1] + F.add[2]) / 3;
+  F.add = F.add.map(x => x*0.6);                         // 색 더하기는 60%만
+  F.tone = [F.fade*0.15, Math.min(0.16, a*2.2), 0.05 + Math.min(0.12, a*1.2 + F.glow*0.25)]; // [어두운 곳 들기, 중간톤 밝기, 밝은 곳 눌러주기]
+  F.glow = F.glow*0.85;
+  F.skin = F.sat >= 0.3;                                 // 흑백 계열은 피부 보호 안 함
+  return F;
+});
 const OLD_F = ['원본','뽀얀','데일리','피치','코랄','쿨톤','청량','필름','빈티지','선셋','흑백'];
 const LIPS = ['#e8665a','#d9546e','#c41e3a','#c98a7a','#9e1b3f'];
 const BLUSH = ['#ff9e80','#ff8aa8','#ff7b6b','#e98fb8'];
@@ -263,7 +271,7 @@ const FRAME_COLS = ['#ffffff','#111111','#ffd6e0','#cfe8ff','#fff1bd','#d9f2d0']
 
 /* ---------- 설정 저장 ---------- */
 const DEF = {fid:'뽀얀',fcat:'러블리',favs:[],fAmt:80,smooth:35,bright:20,eye:25,slim:25,lip:-1,lipAmt:50,blush:-1,bluAmt:45,ratio:'3:4',timer:0,facing:'user',
-  palm:false, shotMode:'photo', fourLayout:'strip', fourCol:0, fourText:''};
+  palm:false, shotMode:'photo', fourLayout:'strip', fourCol:0, fourText:'', skinP:true};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem('ppossha') || '{}')); } catch(e) {}
 S.palm = false; // 손바닥 셔터는 켤 때마다 새로 준비
@@ -286,7 +294,7 @@ uniform vec2 uEyeC[2]; uniform float uEyeR[2]; uniform float uEye;
 uniform vec2 uJaw[8]; uniform vec2 uJawV[8]; uniform float uJawR;
 uniform float uSm, uSmR, uBr;
 uniform vec3 uLipC, uBluC; uniform float uLip, uBlu;
-uniform vec3 uMul, uAdd, uShd, uHil; uniform float uSat, uCon, uFade, uVig, uGrain, uFAmt, uTime, uGlow;
+uniform vec3 uMul, uAdd, uShd, uHil, uTone; uniform float uSat, uCon, uFade, uVig, uGrain, uFAmt, uTime, uGlow, uSkinP;
 float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
 vec3 overlay(vec3 b, vec3 s){ return mix(2.0*b*s, 1.0-2.0*(1.0-b)*(1.0-s), step(0.5,b)); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
@@ -327,12 +335,25 @@ void main(){
   }
   if(m.g > 0.01 && uLip > 0.0){ c = mix(c, overlay(c, uLipC), clamp(m.g,0.0,1.0)*uLip); }
   if(m.b > 0.01 && uBlu > 0.0){ c = mix(c, overlay(c, uBluC), clamp(m.b,0.0,1.0)*uBlu*0.55); }
-  vec3 f = c*uMul + uAdd;
+  vec3 f = clamp(c*uMul + uAdd, 0.0, 1.0);
+  f = pow(f, vec3(1.0 - uTone.y));                                  // 중간톤 밝기 (흰 곳은 그대로)
+  f += uTone.x*(1.0-f)*(1.0-f)*(1.0-f);                             // 어두운 곳 살짝 들기
+  f -= uTone.z*f*f*f;                                               // 밝은 곳 날아가지 않게
   f = mix(vec3(luma(f)), f, uSat);
-  f = (f - 0.5)*uCon + 0.5;
+  if(uCon >= 1.0) f = mix(f, f*f*(3.0-2.0*f), clamp((uCon-1.0)*2.5, 0.0, 1.0));   // 부드러운 S커브
+  else f = (f - 0.5)*uCon + 0.5;
   f = mix(f, f*0.85 + 0.12, uFade);
-  float lf = luma(f); f += uShd*(1.0-lf)*(1.0-lf) + uHil*lf*lf;
-  f = mix(f, 1.0-(1.0-f)*(1.0-f), uGlow);
+  float lf = luma(f);
+  float sl = smoothstep(0.0, 0.5, lf), hl = smoothstep(0.5, 1.0, lf);
+  f += uShd*(1.0-sl) + uHil*hl;                                     // 그림자·밝은 곳 색조
+  // 피부 보호: 얼굴 피부에는 밝기 변화는 살리고 색 틀어짐은 줄임
+  float cb = -0.169*c.r - 0.331*c.g + 0.5*c.b, cr = 0.5*c.r - 0.419*c.g - 0.081*c.b;
+  float skinC = smoothstep(0.03, 0.06, cr) * (1.0 - smoothstep(0.2, 0.26, cr)) * (1.0 - smoothstep(0.0, 0.06, cb)) * smoothstep(-0.2, -0.12, cb);
+  float sw = clamp(m.r, 0.0, 1.0) * skinC * uSkinP;
+  vec3 fLum = clamp(c + vec3(luma(f) - luma(c)), 0.0, 1.0);
+  f = mix(f, mix(f, fLum, 0.4), sw);
+  // 글로우: 밝은 곳 위주로, 피부는 조금 더
+  f = mix(f, 1.0-(1.0-f)*(1.0-f), uGlow * smoothstep(0.35, 0.9, lf) * (0.6 + 0.4*sw/max(uSkinP,0.001)));
   vec2 vc = v - 0.5; f *= 1.0 - uVig*dot(vc,vc)*2.0;
   f += (hash(v*uRes + uTime) - 0.5)*uGrain;
   c = mix(c, f, uFAmt);
@@ -346,7 +367,7 @@ gl.linkProgram(prog); gl.useProgram(prog);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
 const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uEye','uJaw[0]','uJawV[0]','uJawR','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow']
+const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uEye','uJaw[0]','uJawV[0]','uJawR','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow','uTone','uSkinP']
   .forEach(n => U[n] = gl.getUniformLocation(prog, n));
 function mkTex(unit){ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -461,6 +482,7 @@ function render(L, vw, vh, mirror){
   gl.uniform1f(U.uBlu, S.blush >= 0 ? S.bluAmt/100 : 0);
   const F = curF();
   gl.uniform3fv(U.uShd, F.sh); gl.uniform3fv(U.uHil, F.hi); gl.uniform1f(U.uGlow, F.glow);
+  gl.uniform3fv(U.uTone, F.tone); gl.uniform1f(U.uSkinP, (S.skinP && F.skin) ? 1 : 0);
   gl.uniform3fv(U.uMul, F.mul); gl.uniform3fv(U.uAdd, F.add);
   gl.uniform1f(U.uSat, F.sat); gl.uniform1f(U.uCon, F.con); gl.uniform1f(U.uFade, F.fade);
   gl.uniform1f(U.uVig, F.vig); gl.uniform1f(U.uGrain, F.grain);
@@ -627,6 +649,9 @@ function syncFilterUI(){
   $('fOver').classList.toggle('hid', !on);
   const fav = S.favs.includes(F.n); $('bFav').textContent = fav ? '★ 즐겨찾기' : '☆ 즐겨찾기'; $('bFav').classList.toggle('on', fav);
 }
+const setSkinBtn = () => { $('bSkin').classList.toggle('on', !!S.skinP); $('bSkin').textContent = S.skinP ? '피부보호 켬' : '피부보호 끔'; };
+setSkinBtn();
+$('bSkin').onclick = () => { S.skinP = !S.skinP; save(); setSkinBtn(); toast(S.skinP ? '얼굴 피부는 자연스럽게 유지해요' : '필터를 얼굴에도 그대로 적용해요', 1800); };
 $('bFav').onclick = () => { const n = curF().n; if(!curF().c) return;
   S.favs = S.favs.includes(n) ? S.favs.filter(x => x !== n) : [...S.favs, n]; save();
   toast(S.favs.includes(n) ? `★ ${n} 즐겨찾기` : '즐겨찾기 해제'); buildFilters(); thumbsNow(); };
@@ -636,16 +661,17 @@ const TW = 66, TH = 80, tsrc = document.createElement('canvas'), tgcv = document
 tsrc.width = tgcv.width = TW*2; tsrc.height = tgcv.height = TH*2;
 const tg = tgcv.getContext('webgl', {preserveDrawingBuffer:true}); let tP = null, tU = {}, tTex = null;
 if(tg){ try{
-  const fs = `precision mediump float; varying vec2 v; uniform sampler2D t; uniform vec3 uMul,uAdd,uShd,uHil; uniform float uSat,uCon,uFade,uVig,uGlow;
+  const fs = `precision mediump float; varying vec2 v; uniform sampler2D t; uniform vec3 uMul,uAdd,uShd,uHil,uTone; uniform float uSat,uCon,uFade,uVig,uGlow;
   float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
-  void main(){ vec3 c = texture2D(t, v).rgb; vec3 f = c*uMul + uAdd; f = mix(vec3(luma(f)), f, uSat); f = (f-0.5)*uCon + 0.5; f = mix(f, f*0.85+0.12, uFade);
-    float lf = luma(f); f += uShd*(1.0-lf)*(1.0-lf) + uHil*lf*lf; f = mix(f, 1.0-(1.0-f)*(1.0-f), uGlow); vec2 vc = v-0.5; f *= 1.0 - uVig*dot(vc,vc)*2.0;
+  void main(){ vec3 c = texture2D(t, v).rgb; vec3 f = clamp(c*uMul + uAdd, 0.0, 1.0); f = pow(f, vec3(1.0-uTone.y)); f += uTone.x*(1.0-f)*(1.0-f)*(1.0-f); f -= uTone.z*f*f*f;
+    f = mix(vec3(luma(f)), f, uSat); if(uCon >= 1.0) f = mix(f, f*f*(3.0-2.0*f), clamp((uCon-1.0)*2.5, 0.0, 1.0)); else f = (f-0.5)*uCon + 0.5; f = mix(f, f*0.85+0.12, uFade);
+    float lf = luma(f); f += uShd*(1.0-smoothstep(0.0,0.5,lf)) + uHil*smoothstep(0.5,1.0,lf); f = mix(f, 1.0-(1.0-f)*(1.0-f), uGlow*smoothstep(0.35,0.9,lf)); vec2 vc = v-0.5; f *= 1.0 - uVig*dot(vc,vc)*2.0;
     gl_FragColor = vec4(clamp(mix(c, f, 0.9), 0.0, 1.0), 1.0); }`;
   const mk = (ty, src) => { const x = tg.createShader(ty); tg.shaderSource(x, src); tg.compileShader(x); return x; };
   tP = tg.createProgram(); tg.attachShader(tP, mk(tg.VERTEX_SHADER, VS)); tg.attachShader(tP, mk(tg.FRAGMENT_SHADER, fs)); tg.linkProgram(tP); tg.useProgram(tP);
   const bf = tg.createBuffer(); tg.bindBuffer(tg.ARRAY_BUFFER, bf); tg.bufferData(tg.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), tg.STATIC_DRAW);
   const al = tg.getAttribLocation(tP, 'a'); tg.enableVertexAttribArray(al); tg.vertexAttribPointer(al, 2, tg.FLOAT, false, 0, 0);
-  ['uMul','uAdd','uShd','uHil','uSat','uCon','uFade','uVig','uGlow'].forEach(k => tU[k] = tg.getUniformLocation(tP, k));
+  ['uMul','uAdd','uShd','uHil','uTone','uSat','uCon','uFade','uVig','uGlow'].forEach(k => tU[k] = tg.getUniformLocation(tP, k));
   tTex = tg.createTexture(); tg.bindTexture(tg.TEXTURE_2D, tTex);
   [tg.TEXTURE_WRAP_S, tg.TEXTURE_WRAP_T].forEach(p => tg.texParameteri(tg.TEXTURE_2D, p, tg.CLAMP_TO_EDGE)); tg.texParameteri(tg.TEXTURE_2D, tg.TEXTURE_MIN_FILTER, tg.LINEAR);
   tg.viewport(0, 0, tgcv.width, tgcv.height);
@@ -660,7 +686,7 @@ function drawThumbs(){
   tg.bindTexture(tg.TEXTURE_2D, tTex); tg.texImage2D(tg.TEXTURE_2D, 0, tg.RGB, tg.RGB, tg.UNSIGNED_BYTE, tsrc);
   document.querySelectorAll('#filters .ft').forEach(b => {
     const F = FILTERS.find(f => f.n === b.dataset.n) || FILTERS[0], cv2 = b.querySelector('canvas');
-    tg.uniform3fv(tU.uMul, F.mul); tg.uniform3fv(tU.uAdd, F.add); tg.uniform3fv(tU.uShd, F.sh); tg.uniform3fv(tU.uHil, F.hi);
+    tg.uniform3fv(tU.uMul, F.mul); tg.uniform3fv(tU.uAdd, F.add); tg.uniform3fv(tU.uShd, F.sh); tg.uniform3fv(tU.uHil, F.hi); tg.uniform3fv(tU.uTone, F.tone);
     tg.uniform1f(tU.uSat, F.sat); tg.uniform1f(tU.uCon, F.con); tg.uniform1f(tU.uFade, F.fade); tg.uniform1f(tU.uVig, F.vig); tg.uniform1f(tU.uGlow, F.glow);
     tg.drawArrays(tg.TRIANGLE_STRIP, 0, 4);
     cv2.getContext('2d').drawImage(tgcv, 0, 0, cv2.width, cv2.height);
