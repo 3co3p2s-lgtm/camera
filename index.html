@@ -55,6 +55,9 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-sys
 .chip.on{color:#fff}.chip.on i{border-color:#ff6f91}
 .row{display:flex;align-items:center;gap:12px;height:38px}
 .row label{width:52px;font-size:13px;color:#ccc;flex:none}
+.bpre{display:flex;gap:8px;padding:2px 0 6px}
+.bpre button{flex:1;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.1);color:#ccc;font-size:13px}
+.bpre button.on{background:#ff6f91;color:#fff}
 .row span{width:30px;text-align:right;font-size:12px;color:#888;flex:none}
 input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:#333;outline:none}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -115,7 +118,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="palmDot" class="hid">✋</div>
     <div id="msg" style="opacity:0"></div>
     <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bFav">☆ 즐겨찾기</button></div>
-    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.3</div></div>
+    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.4</div></div>
   </div>
   <div id="panel">
     <div id="tabs">
@@ -128,6 +131,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
       <div id="filters" class="hscroll"></div>
     </div>
     <div id="pBeauty" class="pane">
+      <div class="bpre" id="bPresets"></div>
       <div class="row"><label>피부결</label><input type="range" id="sSmooth" min="0" max="100"><span id="vSmooth"></span></div>
       <div class="row"><label>화사함</label><input type="range" id="sBright" min="0" max="100"><span id="vBright"></span></div>
       <div class="row"><label>큰 눈</label><input type="range" id="sEye" min="0" max="100"><span id="vEye"></span></div>
@@ -258,7 +262,7 @@ const RORDER = ['3:4','1:1','9:16','전체'];
 const FRAME_COLS = ['#ffffff','#111111','#ffd6e0','#cfe8ff','#fff1bd','#d9f2d0'];
 
 /* ---------- 설정 저장 ---------- */
-const DEF = {fid:'뽀얀',fcat:'러블리',favs:[],fAmt:80,smooth:50,bright:30,eye:30,slim:30,lip:-1,lipAmt:50,blush:-1,bluAmt:45,ratio:'3:4',timer:0,facing:'user',
+const DEF = {fid:'뽀얀',fcat:'러블리',favs:[],fAmt:80,smooth:35,bright:20,eye:25,slim:25,lip:-1,lipAmt:50,blush:-1,bluAmt:45,ratio:'3:4',timer:0,facing:'user',
   palm:false, shotMode:'photo', fourLayout:'strip', fourCol:0, fourText:''};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem('ppossha') || '{}')); } catch(e) {}
@@ -279,7 +283,7 @@ uniform sampler2D uV, uM;
 uniform vec2 uRes, uOff, uSc;
 uniform float uMir, uOrig, uFace;
 uniform vec2 uEyeC[2]; uniform float uEyeR[2]; uniform float uEye;
-uniform vec2 uJaw[4]; uniform vec2 uJawT; uniform float uJawR, uSlim;
+uniform vec2 uJaw[8]; uniform vec2 uJawV[8]; uniform float uJawR;
 uniform float uSm, uSmR, uBr;
 uniform vec3 uLipC, uBluC; uniform float uLip, uBlu;
 uniform vec3 uMul, uAdd, uShd, uHil; uniform float uSat, uCon, uFade, uVig, uGrain, uFAmt, uTime, uGlow;
@@ -295,13 +299,15 @@ void main(){
     for(int i=0;i<2;i++){
       vec2 d = p - uEyeC[i];
       float t = length(d)/uEyeR[i];
-      if(t < 1.0){ p = uEyeC[i] + d*(1.0 - uEye*(1.0 - t*t)); }
+      if(t < 1.0){ float k = 1.0 - t*t; p = uEyeC[i] + d*(1.0 - uEye*k*k); }
     }
-    for(int j=0;j<4;j++){
+    vec2 jv = vec2(0.0);
+    for(int j=0;j<8;j++){
       vec2 d = p - uJaw[j];
       float q = dot(d,d)/(uJawR*uJawR);
-      if(q < 1.0){ float w = 1.0 - q; w *= w; p -= (uJawT - uJaw[j])*uSlim*w; }
+      if(q < 1.0){ float w = 1.0 - q; w = w*w*(3.0 - 2.0*w); jv += uJawV[j]*w; }
     }
+    p -= jv*0.5;
   }
   uv = p/uRes;
   vec3 c = texture2D(uV, uv).rgb;
@@ -340,7 +346,7 @@ gl.linkProgram(prog); gl.useProgram(prog);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
 const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uEye','uJaw[0]','uJawT','uJawR','uSlim','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow']
+const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uEye','uJaw[0]','uJawV[0]','uJawR','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow']
   .forEach(n => U[n] = gl.getUniformLocation(prog, n));
 function mkTex(unit){ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -430,13 +436,21 @@ function render(L, vw, vh, mirror){
     const fw = dist(Q(234), Q(454));
     const lc = ctr(LEYE), rc = ctr(REYE);
     gl.uniform2fv(U['uEyeC[0]'], [lc[0], lc[1], rc[0], rc[1]]);
-    gl.uniform1fv(U['uEyeR[0]'], [dist(Q(33),Q(133))*1.15, dist(Q(362),Q(263))*1.15]);
-    gl.uniform1f(U.uEye, S.eye/100*0.26);
-    gl.uniform2fv(U['uJaw[0]'], [Q(172), Q(136), Q(397), Q(365)].flat());
-    const n = Q(4), ch = Q(152);
-    gl.uniform2f(U.uJawT, (n[0]+ch[0])/2, (n[1]+ch[1])/2);
-    gl.uniform1f(U.uJawR, fw*0.32);
-    gl.uniform1f(U.uSlim, S.slim/100*0.17);
+    gl.uniform1fv(U['uEyeR[0]'], [dist(Q(33),Q(133))*0.95, dist(Q(362),Q(263))*0.95]);
+    gl.uniform1f(U.uEye, S.eye/100*0.17);
+    // 턱선 V라인: 이마(10)~턱끝(152) 중심선 쪽으로 턱선 점들을 당김 (얼굴 기울기 반영)
+    const A = Q(10), B = Q(152); let ax = B[0]-A[0], ay = B[1]-A[1]; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+    const JP = [58,172,136,150, 288,397,365,379], amt = S.slim/100*0.16;
+    const jp = [], jvv = [];
+    JP.forEach((i, k) => {
+      const P = Q(i), t = (P[0]-A[0])*ax + (P[1]-A[1])*ay;
+      const px = A[0] + ax*t, py = A[1] + ay*t;
+      const lower = (k % 4) / 3; // 아래쪽 턱일수록 조금 더
+      const g = amt*(0.75 + 0.35*lower);
+      jp.push(P[0], P[1]); jvv.push((px - P[0])*g, (py - P[1])*g);
+    });
+    gl.uniform2fv(U['uJaw[0]'], jp); gl.uniform2fv(U['uJawV[0]'], jvv);
+    gl.uniform1f(U.uJawR, fw*0.2);
     gl.uniform1f(U.uSmR, Math.max(2, fw*0.012));
   }
   gl.uniform1f(U.uSm, S.smooth/100);
@@ -476,7 +490,12 @@ function loop(){
       const f = r.faceLandmarks && r.faceLandmarks[0];
       if(f){
         if(!smLm || smLm.length !== f.length) smLm = f.map(p => ({x:p.x, y:p.y}));
-        else for(let i=0;i<f.length;i++){ smLm[i].x = smLm[i].x*0.45 + f[i].x*0.55; smLm[i].y = smLm[i].y*0.45 + f[i].y*0.55; }
+        else {
+          const fw0 = Math.hypot(f[234].x-f[454].x, f[234].y-f[454].y) || 0.1;
+          let mv = 0; [1,152,234,454,10].forEach(i => { mv += Math.hypot(f[i].x-smLm[i].x, f[i].y-smLm[i].y); });
+          const a = Math.min(0.85, Math.max(0.3, (mv/5)/fw0*12));
+          for(let i=0;i<f.length;i++){ smLm[i].x += (f[i].x - smLm[i].x)*a; smLm[i].y += (f[i].y - smLm[i].y)*a; }
+        }
         lm = smLm;
       } else { lm = null; smLm = null; }
     } catch(e) { lm = null; }
@@ -666,7 +685,27 @@ function bindSlider(id, key){
   s.oninput = () => { S[key] = +s.value; v.textContent = s.value; save(); };
 }
 bindSlider('FAmt','fAmt'); bindSlider('Smooth','smooth'); bindSlider('Bright','bright');
-bindSlider('Eye','eye'); bindSlider('Slim','slim'); bindSlider('LipAmt','lipAmt'); bindSlider('BluAmt','bluAmt');
+bindSlider('Eye','eye'); bindSlider('Slim','slim');
+const BPRESETS = [
+  {n:'원본', smooth:0,  bright:0,  eye:0,  slim:0},
+  {n:'자연', smooth:35, bright:20, eye:25, slim:25},
+  {n:'또렷', smooth:45, bright:30, eye:45, slim:40},
+  {n:'인형', smooth:60, bright:40, eye:70, slim:60},
+];
+function markBPreset(){
+  [...$('bPresets').children].forEach((b, i) => { const P = BPRESETS[i];
+    b.classList.toggle('on', ['smooth','bright','eye','slim'].every(k => S[k] === P[k])); });
+}
+BPRESETS.forEach(P => {
+  const b = document.createElement('button'); b.textContent = P.n;
+  b.onclick = () => {
+    [['Smooth','smooth'],['Bright','bright'],['Eye','eye'],['Slim','slim']].forEach(([id,k]) => { S[k] = P[k]; $('s'+id).value = P[k]; $('v'+id).textContent = P[k]; });
+    save(); markBPreset(); toast('뷰티: ' + P.n);
+  };
+  $('bPresets').appendChild(b);
+});
+['sSmooth','sBright','sEye','sSlim'].forEach(id => $(id).addEventListener('input', markBPreset));
+markBPreset(); bindSlider('LipAmt','lipAmt'); bindSlider('BluAmt','bluAmt');
 buildFilters(); buildSwatches('lipSw', LIPS, 'lip'); buildSwatches('bluSw', BLUSH, 'blush');
 
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
