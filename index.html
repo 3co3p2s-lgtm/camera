@@ -118,7 +118,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="palmDot" class="hid">✋</div>
     <div id="msg" style="opacity:0"></div>
     <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bSkin">피부보호</button><button id="bFav">☆ 즐겨찾기</button></div>
-    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.5</div></div>
+    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.6</div></div>
   </div>
   <div id="panel">
     <div id="tabs">
@@ -263,14 +263,14 @@ const FILTERS = [
   return F;
 });
 const OLD_F = ['원본','뽀얀','데일리','피치','코랄','쿨톤','청량','필름','빈티지','선셋','흑백'];
-const LIPS = ['#e8665a','#d9546e','#c41e3a','#c98a7a','#9e1b3f'];
+const LIPS = ['#e8665a','#d9546e','#c41e3a','#c98a7a','#9e1b3f','#b4635f'];
 const BLUSH = ['#ff9e80','#ff8aa8','#ff7b6b','#e98fb8'];
 const RATIOS = {'3:4':3/4, '1:1':1, '9:16':9/16, '전체':0};
 const RORDER = ['3:4','1:1','9:16','전체'];
 const FRAME_COLS = ['#ffffff','#111111','#ffd6e0','#cfe8ff','#fff1bd','#d9f2d0'];
 
 /* ---------- 설정 저장 ---------- */
-const DEF = {fid:'뽀얀',fcat:'러블리',favs:[],fAmt:80,smooth:35,bright:20,eye:25,slim:25,lip:-1,lipAmt:50,blush:-1,bluAmt:45,ratio:'3:4',timer:0,facing:'user',
+const DEF = {fid:'뽀얀',fcat:'러블리',favs:[],fAmt:75,smooth:45,bright:25,eye:35,slim:30,lip:-1,lipAmt:60,blush:-1,bluAmt:35,ratio:'3:4',timer:0,facing:'user',
   palm:false, shotMode:'photo', fourLayout:'strip', fourCol:0, fourText:'', skinP:true};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem('ppossha') || '{}')); } catch(e) {}
@@ -290,7 +290,7 @@ varying vec2 v;
 uniform sampler2D uV, uM;
 uniform vec2 uRes, uOff, uSc;
 uniform float uMir, uOrig, uFace;
-uniform vec2 uEyeC[2]; uniform float uEyeR[2]; uniform float uEye;
+uniform vec2 uEyeC[2]; uniform vec2 uEyeR[2]; uniform vec2 uRot; uniform float uEye;
 uniform vec2 uJaw[8]; uniform vec2 uJawV[8]; uniform float uJawR;
 uniform float uSm, uSmR, uBr;
 uniform vec3 uLipC, uBluC; uniform float uLip, uBlu;
@@ -306,16 +306,20 @@ void main(){
   if(uFace > 0.5){
     for(int i=0;i<2;i++){
       vec2 d = p - uEyeC[i];
-      float t = length(d)/uEyeR[i];
-      if(t < 1.0){ float k = 1.0 - t*t; p = uEyeC[i] + d*(1.0 - uEye*k*k); }
+      vec2 dl = vec2(d.x*uRot.x + d.y*uRot.y, -d.x*uRot.y + d.y*uRot.x);   // 눈 기울기 기준 좌표
+      float t = length(dl/uEyeR[i]);
+      if(t < 1.0){
+        float w = 1.0 - smoothstep(0.45, 1.0, t);
+        dl = vec2(dl.x*(1.0 - uEye*w*0.85), dl.y*(1.0 - uEye*w*1.35));      // 세로를 더 키워 동그랗게
+        p = uEyeC[i] + vec2(dl.x*uRot.x - dl.y*uRot.y, dl.x*uRot.y + dl.y*uRot.x);
+      }
     }
-    vec2 jv = vec2(0.0);
+    vec2 jv = vec2(0.0); float jw = 0.0, jm = 0.0;
     for(int j=0;j<8;j++){
-      vec2 d = p - uJaw[j];
-      float q = dot(d,d)/(uJawR*uJawR);
-      if(q < 1.0){ float w = 1.0 - q; w = w*w*(3.0 - 2.0*w); jv += uJawV[j]*w; }
+      float q = length(p - uJaw[j])/uJawR;
+      if(q < 1.0){ float w = 1.0 - smoothstep(0.3, 1.0, q); jv += uJawV[j]*w; jw += w; jm = max(jm, w); }
     }
-    p -= jv*0.5;
+    if(jw > 0.0) p -= (jv/jw)*jm;
   }
   uv = p/uRes;
   vec3 c = texture2D(uV, uv).rgb;
@@ -333,8 +337,12 @@ void main(){
     c = mix(c, s/ws, m.r*uSm);
     c = mix(c, 1.0 - (1.0-c)*(1.0-c), m.r*uBr*0.45);
   }
-  if(m.g > 0.01 && uLip > 0.0){ c = mix(c, overlay(c, uLipC), clamp(m.g,0.0,1.0)*uLip); }
-  if(m.b > 0.01 && uBlu > 0.0){ c = mix(c, overlay(c, uBluC), clamp(m.b,0.0,1.0)*uBlu*0.55); }
+  if(m.g > 0.01 && uLip > 0.0){
+    float ll = luma(c);
+    vec3 tint = uLipC*(0.40 + 1.05*ll) + 0.05*smoothstep(0.78, 1.0, ll);   // 입술 결·광 유지
+    c = mix(c, tint, clamp(m.g,0.0,1.0)*uLip);
+  }
+  if(m.b > 0.01 && uBlu > 0.0){ vec3 bc = mix(vec3(1.0), uBluC*1.55, 0.45); c = mix(c, clamp(c*bc, 0.0, 1.0), clamp(m.b,0.0,1.0)*uBlu); }
   vec3 f = clamp(c*uMul + uAdd, 0.0, 1.0);
   f = pow(f, vec3(1.0 - uTone.y));                                  // 중간톤 밝기 (흰 곳은 그대로)
   f += uTone.x*(1.0-f)*(1.0-f)*(1.0-f);                             // 어두운 곳 살짝 들기
@@ -367,7 +375,7 @@ gl.linkProgram(prog); gl.useProgram(prog);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
 const aLoc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uEye','uJaw[0]','uJawV[0]','uJawR','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow','uTone','uSkinP']
+const U = {}; ['uV','uM','uRes','uOff','uSc','uMir','uOrig','uFace','uEyeC[0]','uEyeR[0]','uRot','uEye','uJaw[0]','uJawV[0]','uJawR','uSm','uSmR','uBr','uLipC','uBluC','uLip','uBlu','uMul','uAdd','uSat','uCon','uFade','uVig','uGrain','uFAmt','uTime','uShd','uHil','uGlow','uTone','uSkinP']
   .forEach(n => U[n] = gl.getUniformLocation(prog, n));
 function mkTex(unit){ const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -411,11 +419,11 @@ function drawMask(L){
   }
   if(S.blush >= 0){
     mctx.filter = 'none';
-    [[50,234],[280,454]].forEach(([c,e]) => {
-      const pc = P(c), pe = P(e);
-      const x = pc[0] + (pe[0]-pc[0])*0.22, y = pc[1] + (pe[1]-pc[1])*0.22 - fw*0.02, r = fw*0.15;
+    [205,425].forEach(c => {
+      const pc = P(c);
+      const x = pc[0], y = pc[1] - fw*0.01, r = fw*0.19;
       const g = mctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(0,0,255,0.9)'); g.addColorStop(0.5, 'rgba(0,0,255,0.45)'); g.addColorStop(1, 'rgba(0,0,255,0)');
+      g.addColorStop(0, 'rgba(0,0,255,0.8)'); g.addColorStop(0.55, 'rgba(0,0,255,0.35)'); g.addColorStop(1, 'rgba(0,0,255,0)');
       mctx.fillStyle = g; mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI*2); mctx.fill();
     });
   }
@@ -457,11 +465,13 @@ function render(L, vw, vh, mirror){
     const fw = dist(Q(234), Q(454));
     const lc = ctr(LEYE), rc = ctr(REYE);
     gl.uniform2fv(U['uEyeC[0]'], [lc[0], lc[1], rc[0], rc[1]]);
-    gl.uniform1fv(U['uEyeR[0]'], [dist(Q(33),Q(133))*0.95, dist(Q(362),Q(263))*0.95]);
-    gl.uniform1f(U.uEye, S.eye/100*0.17);
+    const ewL = dist(Q(33),Q(133))*0.5, ewR = dist(Q(362),Q(263))*0.5;
+    gl.uniform2fv(U['uEyeR[0]'], [ewL*1.3, ewL*0.8, ewR*1.3, ewR*0.8]);
+    { let rx = rc[0]-lc[0], ry = rc[1]-lc[1]; const rl = Math.hypot(rx, ry) || 1; gl.uniform2f(U.uRot, rx/rl, ry/rl); }
+    gl.uniform1f(U.uEye, S.eye/100*0.16);
     // 턱선 V라인: 이마(10)~턱끝(152) 중심선 쪽으로 턱선 점들을 당김 (얼굴 기울기 반영)
     const A = Q(10), B = Q(152); let ax = B[0]-A[0], ay = B[1]-A[1]; const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
-    const JP = [58,172,136,150, 288,397,365,379], amt = S.slim/100*0.16;
+    const JP = [172,136,150,149, 397,365,379,378], amt = S.slim/100*0.14;
     const jp = [], jvv = [];
     JP.forEach((i, k) => {
       const P = Q(i), t = (P[0]-A[0])*ax + (P[1]-A[1])*ay;
@@ -471,13 +481,13 @@ function render(L, vw, vh, mirror){
       jp.push(P[0], P[1]); jvv.push((px - P[0])*g, (py - P[1])*g);
     });
     gl.uniform2fv(U['uJaw[0]'], jp); gl.uniform2fv(U['uJawV[0]'], jvv);
-    gl.uniform1f(U.uJawR, fw*0.2);
+    gl.uniform1f(U.uJawR, fw*0.24);
     gl.uniform1f(U.uSmR, Math.max(2, fw*0.012));
   }
   gl.uniform1f(U.uSm, S.smooth/100);
   gl.uniform1f(U.uBr, S.bright/100);
   gl.uniform3fv(U.uLipC, hex(LIPS[Math.max(0, S.lip)]));
-  gl.uniform1f(U.uLip, S.lip >= 0 ? S.lipAmt/100*0.85 : 0);
+  gl.uniform1f(U.uLip, S.lip >= 0 ? S.lipAmt/100*0.62 : 0);
   gl.uniform3fv(U.uBluC, hex(BLUSH[Math.max(0, S.blush)]));
   gl.uniform1f(U.uBlu, S.blush >= 0 ? S.bluAmt/100 : 0);
   const F = curF();
@@ -714,9 +724,9 @@ bindSlider('FAmt','fAmt'); bindSlider('Smooth','smooth'); bindSlider('Bright','b
 bindSlider('Eye','eye'); bindSlider('Slim','slim');
 const BPRESETS = [
   {n:'원본', smooth:0,  bright:0,  eye:0,  slim:0},
-  {n:'자연', smooth:35, bright:20, eye:25, slim:25},
-  {n:'또렷', smooth:45, bright:30, eye:45, slim:40},
-  {n:'인형', smooth:60, bright:40, eye:70, slim:60},
+  {n:'자연', smooth:45, bright:25, eye:35, slim:30},
+  {n:'또렷', smooth:50, bright:35, eye:50, slim:45},
+  {n:'인형', smooth:60, bright:45, eye:65, slim:60},
 ];
 function markBPreset(){
   [...$('bPresets').children].forEach((b, i) => { const P = BPRESETS[i];
