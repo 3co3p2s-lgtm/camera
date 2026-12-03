@@ -166,6 +166,7 @@ main{padding:14px 14px 0}
 @keyframes blink{50%{opacity:.25}}
 .vprev{margin-top:8px;background:var(--accl);border-radius:12px;padding:8px}
 .vprev audio{width:100%;height:36px;margin-bottom:4px}
+.seen{white-space:nowrap}.seen.on{color:#2e9d5b;font-weight:700}
 .gear.spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -372,7 +373,7 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
   <header>
     <div>
       <div class="t"><span id="hTitle">💕 우리 캘린더</span><span class="ver" id="ver">v2.0.0</span></div>
-      <div class="s">구글 드라이브 실시간 공유 · <span id="hMe"></span></div>
+      <div class="s"><span id="hMe"></span> · <span id="hSeen"></span></div>
     </div>
     <div style="white-space:nowrap">
       <button class="gear" id="rfBtn" onclick="refresh()" title="새로고침">🔄</button>
@@ -406,7 +407,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.3.0';
+const FRONT_VER = 'v3.4.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -813,6 +814,7 @@ async function pickMe(c){ S.me=c; LS.set('cp_me',c); try{ setData(await call('ge
 function enterApp(){
   $('#login').hidden = true; $('#app').hidden = false;
   render();
+  if(!S.d._snap) setTimeout(markSeen, 1500);
   setTimeout(checkInbox, 300);
   if(!S.d.settings['시작일']) setTimeout(()=>{ toast('처음 만난 날을 설정해 주세요 💕'); openSettings(); }, 400);
 }
@@ -831,6 +833,7 @@ async function quickStart(pin, me){
   try{
     const fresh = await api('login', pin + '\n' + me);
     if(t >= S.applied){ S.applied = t; setData(fresh); softRender(); }
+    setTimeout(markSeen, 1500);
   }catch(e){
     const m = String(e && e.message || e);
     if(/비밀번호|password/i.test(m)){ toast('⚠️ ' + m); await IDB.del('snap:'+me); LS.del('cp_pin'); setTimeout(()=>location.reload(), 1200); }
@@ -853,6 +856,7 @@ function render(){
   $('#hTitle').textContent = '💕 ' + (st['앱제목']||'우리 캘린더');
   $('#ver').textContent = FRONT_VER;
   $('#hMe').innerHTML = `<b>${esc(nm(S.me))}</b>로 접속`;
+  $('#hSeen').innerHTML = seenLabel();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.t===S.tab));
   $('#fab').hidden = !['home','cal','album'].includes(S.tab);
   const nu = $('nav [data-t=us]'); if(nu) nu.classList.toggle('hasb', !!(usAlert('q') || usAlert('cpn')));
@@ -985,6 +989,34 @@ function openDay(ds){
   $('#mb').dataset.day = ds;
   loadThumbs();
 }
+/* ── 마지막 접속: 열 때마다(5분에 한 번) 기록하고, 상대방 것을 머리말에 표시 ── */
+const seenOf = c => { const r = ((S.d && S.d.extra && S.d.extra['접속']) || []).find(x=>String(x.ID)===c); return r ? r['시각'] : ''; };
+function agoText(t){
+  if(!t) return '';
+  const d = new Date(t.replace(' ', 'T') + ':00'), m = Math.floor((Date.now() - d) / 60000);
+  if(isNaN(m)) return '';
+  if(m < 3) return '지금 접속 중';
+  if(m < 60) return m + '분 전 접속';
+  if(m < 60*24) return Math.floor(m/60) + '시간 전 접속';
+  if(m < 60*24*7) return Math.floor(m/1440) + '일 전 접속';
+  return `${+t.slice(5,7)}/${+t.slice(8,10)} 접속`;
+}
+function seenLabel(){
+  if(!S.me || !S.d) return '';
+  const t = seenOf(oth()), a = agoText(t);
+  if(!a) return `<span class="seen">${esc(nm(oth()))} 접속 기록 없음</span>`;
+  return `<span class="seen ${a==='지금 접속 중'?'on':''}" title="${esc(t)}">${a==='지금 접속 중'?'🟢':'💤'} ${esc(nm(oth()))} ${a}</span>`;
+}
+let seenBusy = false;
+async function markSeen(){
+  if(seenBusy || !S.me || !S.d || !S.pin) return;
+  const t = seenOf(S.me); if(t && Date.now() - new Date(t.replace(' ','T') + ':00') < 5*60000) return;
+  seenBusy = true; const q = ++S.reqSeq;
+  try{ const d = await api('putRow', key(), '접속', {ID:S.me, '시각':nowStr(), '화면':IS_GAS?'구글 링크':'빠른 앱'}); if(q >= S.applied){ S.applied = q; setData(d); softRender(); } }
+  catch(e){} finally{ seenBusy = false; }
+}
+setInterval(()=>{ const el = $('#hSeen'); if(el && S.d) el.innerHTML = seenLabel(); }, 60000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.d && S.me) markSeen(); });
 /* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
 function moveDayForm(ds){
   const r = dayOf(ds)||{}, ps = photosOn(ds).filter(p=>!p.local), pls = placesOn(ds);
