@@ -512,7 +512,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.16.1';
+const FRONT_VER = 'v3.17.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1771,6 +1771,10 @@ function chOnline(on){
   if(on){ put({'.sv':'timestamp'}); onlineT = setInterval(()=>{ if(!document.hidden && CH.open) put({'.sv':'timestamp'}); }, 20000); }
   else put(0);
 }
+
+/* 아이콘 숫자 지우기: 앱을 열거나 다시 보면 0으로 */
+function clearBadge(){ try{ if(navigator.clearAppBadge) navigator.clearAppBadge(); if(navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({clearBadge:1}); }catch(e){} }
+clearBadge(); document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) clearBadge(); });
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{ if(e.data && e.data.openChat && S.d) openChat(); });
 /* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
 function moveDayForm(ds){
