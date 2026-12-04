@@ -203,6 +203,8 @@ body.noscroll{overflow:hidden}
 .creact{margin-top:-6px;align-self:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1px 6px;font-size:13px;position:relative;z-index:1}
 .qm.ot .creact{align-self:flex-start}
 .stkm img.cimg{width:110px;height:110px;display:block}.stkm img.cimg.big{width:150px;height:150px}
+.csa.a-live,.chpv img.live{animation:oLive 2.4s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes oLive{0%,100%{transform:rotate(0) translateY(0) scale(1)}20%{transform:rotate(-2.5deg) translateY(-3px) scale(1.02,.99)}45%{transform:rotate(0) translateY(0) scale(.98,1.02)}70%{transform:rotate(2.5deg) translateY(-3px) scale(1.02,.99)}}
 .stkm.emo{font-size:56px;line-height:1.1}
 .bph{position:relative;border-radius:14px;overflow:hidden;background:var(--accl);min-width:120px;min-height:120px;max-width:220px}
 .bph img{display:block;max-width:220px;max-height:280px;width:100%;object-fit:cover}
@@ -510,7 +512,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.15.0';
+const FRONT_VER = 'v3.16.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1371,7 +1373,8 @@ const CSTK = (()=>{
     ['kiss2','쪽',''],['hugme','꼭 안아줘',''],['miss2','보고싶어','f'],['onlyyou','너만 바라봐','m'],['whisper','속닥속닥',''],['love2','사랑해',''],['cute2','귀여워',''],['stay','내 옆에 있어줘',''],
     ['shy2','부끄러워','m'],['tease','장난이야~',''],['kissme2','뽀뽀해줘',''],['loveyou','좋아해',''],['night2','잘자',''],['missyou2','보고싶었어','f'],['us','우리',''],['myheart','심쿵했어','m'],
     ['morning','좋은 아침',''],['missrun','보고 싶어!',''],['flutter','심쿵! 설레잖아',''],['pout','삐졌어! 흥',''],['chu','뽀뽀 츄~',''],['yummy','맛있는 거 먹자!',''],['cozy','단둘이 오붓하게',''],['chimaek','오늘 밤… 치맥?',''],['hugin','내 품에 쏙','']];
-  ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'pop', e:'💗', src:OBASE + 'o_' + k + '.webp'}; });
+  const MOVE = ['missrun','morning','flutter','pout','yummy','chimaek','loveyou','us'];   // 팔이 움직이는 애니메이션 버전 있음
+  ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'live', e:'💗', src:OBASE + 'o_' + k + '.webp', asrc:MOVE.includes(k) ? OBASE + 'a_' + k + '.webp' : ''}; });
   out._orig = G => ORIG.filter(x => !x[2] || x[2] === G).map(x => 'c:o:' + x[0]);
   out._styles = ['r', 'p', 'd', 'b'];
   out._char = (st, G) => ({e:CHAR[st].e[G], n:CHAR[st].n[G]});
@@ -1511,7 +1514,7 @@ function chBody(m){
   const k = m['종류'], c = m['내용']||'';
   if(k==='sticker'){
     if(c.startsWith('a:')) return `<div class="stkm">${aniHtml(c.slice(2))}</div>`;
-    if(CSTK[c]) return `<div class="stkm"><img class="cimg csa a-${CSTK[c].anim}${CSTK[c].src.startsWith('http')?' big':''}" src="${CSTK[c].src}" alt="${esc(CSTK[c].n)}" onclick="this.style.animation='none';void this.offsetWidth;this.style.animation=''"></div>`;
+    if(CSTK[c]) return `<div class="stkm"><img class="cimg csa a-${CSTK[c].anim}${CSTK[c].src.startsWith('http')?' big':''}" src="${CSTK[c].asrc||CSTK[c].src}" alt="${esc(CSTK[c].n)}" onclick="this.style.animation='none';void this.offsetWidth;this.style.animation=''"></div>`;
     if(STK_ART[c]) return `<div class="stkm"><img class="cimg" src="${STK_ART[c].src}" alt="${STK_ART[c].n}"></div>`;
     return `<div class="stkm emo">${esc(c)}</div>`;
   }
@@ -1587,7 +1590,7 @@ function chPickShow(){
   const el = $('#chPv'), v = CH.pick; if(!el) return;
   document.querySelectorAll('.chsg button.sel').forEach(b=>b.classList.remove('sel'));
   if(!v){ el.hidden = true; el.innerHTML = ''; chGrow($('#chT')); return; }
-  const inner = CSTK[v] ? `<img src="${CSTK[v].src}" alt="">` : v.startsWith('a:') && ANI[v.slice(2)] ? aniHtml(v.slice(2)) : STK_ART[v] ? `<img src="${STK_ART[v].src}" alt="">` : `<span class="pve">${esc(v)}</span>`;
+  const inner = CSTK[v] ? `<img class="${CSTK[v].anim==='live'?'live':''}" src="${CSTK[v].asrc||CSTK[v].src}" alt="">` : v.startsWith('a:') && ANI[v.slice(2)] ? aniHtml(v.slice(2)) : STK_ART[v] ? `<img src="${STK_ART[v].src}" alt="">` : `<span class="pve">${esc(v)}</span>`;
   el.innerHTML = `<button class="pvb" onclick="chSendPick()" title="보내기">${inner}</button><button class="pvx" onclick="chPickClear()" aria-label="취소">✕</button>`;
   el.hidden = false;
   document.querySelectorAll('.chsg button').forEach(b=>{ if((b.getAttribute('onclick')||'').includes(`'${v}'`)) b.classList.add('sel'); });
