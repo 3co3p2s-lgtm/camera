@@ -512,7 +512,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.16.0';
+const FRONT_VER = 'v3.16.1';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1373,8 +1373,8 @@ const CSTK = (()=>{
     ['kiss2','쪽',''],['hugme','꼭 안아줘',''],['miss2','보고싶어','f'],['onlyyou','너만 바라봐','m'],['whisper','속닥속닥',''],['love2','사랑해',''],['cute2','귀여워',''],['stay','내 옆에 있어줘',''],
     ['shy2','부끄러워','m'],['tease','장난이야~',''],['kissme2','뽀뽀해줘',''],['loveyou','좋아해',''],['night2','잘자',''],['missyou2','보고싶었어','f'],['us','우리',''],['myheart','심쿵했어','m'],
     ['morning','좋은 아침',''],['missrun','보고 싶어!',''],['flutter','심쿵! 설레잖아',''],['pout','삐졌어! 흥',''],['chu','뽀뽀 츄~',''],['yummy','맛있는 거 먹자!',''],['cozy','단둘이 오붓하게',''],['chimaek','오늘 밤… 치맥?',''],['hugin','내 품에 쏙','']];
-  const MOVE = ['missrun','morning','flutter','pout','yummy','chimaek','loveyou','us'];   // 팔이 움직이는 애니메이션 버전 있음
-  ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'live', e:'💗', src:OBASE + 'o_' + k + '.webp', asrc:MOVE.includes(k) ? OBASE + 'a_' + k + '.webp' : ''}; });
+  const MOVE = [];   // 팔이 움직이는 애니메이션 버전 있음
+  ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'pop', e:'💗', src:OBASE + 'o_' + k + '.webp', asrc:MOVE.includes(k) ? OBASE + 'a_' + k + '.webp' : ''}; });
   out._orig = G => ORIG.filter(x => !x[2] || x[2] === G).map(x => 'c:o:' + x[0]);
   out._styles = ['r', 'p', 'd', 'b'];
   out._char = (st, G) => ({e:CHAR[st].e[G], n:CHAR[st].n[G]});
