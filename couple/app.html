@@ -500,7 +500,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.6.0';
+const FRONT_VER = 'v3.7.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -910,6 +910,8 @@ function enterApp(){
   if(!S.d._snap) setTimeout(markSeen, 1500);
   if(!CH.bound){ CH.bound = true; chBind(); }
   if(!CH.room) setTimeout(chInit, 1500);
+  setTimeout(pushRefresh, 4000);
+  if(/[?&]chat=1/.test(location.search) && !CH.autoOpened){ CH.autoOpened = true; try{ history.replaceState(null, '', location.pathname); }catch(e){} setTimeout(()=>{ if(!CH.room) chInit(); openChat(); }, 300); }
   setTimeout(checkInbox, 300);
   if(!S.d.settings['시작일']) setTimeout(()=>{ toast('처음 만난 날을 설정해 주세요 💕'); openSettings(); }, 400);
 }
@@ -1189,7 +1191,7 @@ function chConnect(){
   });
 }
 function chDisconnect(){ [CH.es, CH.es2].forEach(e=>{ if(e) e.close(); }); CH.es = CH.es2 = null; CH.live = false; CH.ready = false; }
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden) chDisconnect(); else if(S.d && CH.room) chConnect(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ chDisconnect(); if(CH.open) chOnline(false); } else if(S.d && CH.room){ chConnect(); if(CH.open) chOnline(true); } });
 async function chLoadCache(){
   if(CH.cacheTried) return; CH.cacheTried = true;
   try{ const c = await IDB.get('chat2'); if(c && c.msgs && c.room === CH.room){ c.msgs.forEach(m=>CH.msgs[m.ID]=m); CH.st = c.st || {}; CH.loaded = true; } }catch(e){}
@@ -1223,11 +1225,11 @@ async function openChat(){
   if(!CH.room && !chInit()){ toast('⚠️ 서버(Code.gs)를 v3.6.0으로 바꿔야 채팅을 쓸 수 있어요', 4000); return; }
   CH.open = true; $('#chat').hidden = false; document.body.classList.add('noscroll');
   $('#chN').textContent = nm(chOt());
-  await chLoadCache(); chRender(true); chStatus(); chConnect(); chMarkRead();
+  await chLoadCache(); chRender(true); chStatus(); chConnect(); chMarkRead(); chOnline(true);
   try{ history.pushState({chat:1}, ''); }catch(e){}
 }
 function closeChat(fromPop){
-  CH.open = false; $('#chat').hidden = true; document.body.classList.remove('noscroll'); chPanel(''); chRecCancel();
+  CH.open = false; $('#chat').hidden = true; document.body.classList.remove('noscroll'); chPanel(''); chRecCancel(); chOnline(false);
   if(!fromPop) try{ if(history.state && history.state.chat) history.back(); }catch(e){}
   chBadge();
 }
@@ -1294,6 +1296,7 @@ async function chSend(m, tmp){
     const o = {a:chMe(), k:m.kind, t:{'.sv':'timestamp'}};
     if(m.text) o.c = m.text; if(m.fid) o.f = m.fid; if(m.thumb) o.th = m.thumb; if(m.mime) o.mi = m.mime; if(m.sec) o.s = Math.round(m.sec);
     const r = await fbReq('m', 'POST', o);
+    chPush(m);
     if(CH.msgs[r.name]) delete CH.msgs[id]; else loc.sentId = r.name;
     typT = 0; fbReq(`s/${chMe()}/y`, 'PUT', 0).catch(()=>{});
     chRender(true);
@@ -1406,6 +1409,71 @@ function chBind(){
   box.addEventListener('scroll', ()=>{ if(box.scrollTop < 40 && CH.older && !CH.loadingOld && chList().length >= 300){ CH.loadingOld = true; chOlder().finally(()=>CH.loadingOld = false); } });
 }
 
+/* ── 🔔 휴대폰 알림 (Firebase 클라우드 메시징 · 빠른 앱 전용) ── */
+const FCM_CFG = {apiKey:'AIzaSyDfBAMkZkuJ7a94fg1ULgG0kggz3tmB7qU', authDomain:'couple-calendar-chat.firebaseapp.com', projectId:'couple-calendar-chat', messagingSenderId:'426705688440', appId:'1:426705688440:web:d00568c7d6b16d7ce11a8d'};
+const FCM_VAPID = 'BGVHNm8prmhSwCVWpTczifeWKGlO8dQN0CRXvIgAx7Ey075IBCglDI1FXrTU1O_eks73BKW_hKs3Ew6Jff4ifb8';
+const CAN_PUSH = !IS_GAS && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function pushBoxHtml(){
+  if(IS_GAS) return `<div class="muted" style="font-size:12px">휴대폰 알림은 <b>⚡ 빠른 앱</b>(아래 버튼)을 홈 화면에 설치해서 켤 수 있어요.</div>`;
+  if(!CAN_PUSH) return `<div class="muted" style="font-size:12px">이 브라우저는 알림을 지원하지 않아요. 크롬으로 빠른 앱을 설치해 주세요.</div>`;
+  const on = Notification.permission === 'granted' && LS.get('cp_push');
+  if(Notification.permission === 'denied') return `<div class="muted" style="font-size:12px">알림이 차단돼 있어요. 휴대폰 설정 → 앱(크롬) → 알림에서 이 사이트를 허용해 주세요.</div>`;
+  return on ? `<div class="row"><button class="btn gray" onclick="pushTestNow()">🔔 테스트 알림</button><button class="btn gray" onclick="pushOff()">알림 끄기</button></div><div class="muted" style="font-size:11px;margin-top:4px">✅ 이 기기에서 알림을 받고 있어요</div>`
+            : `<button class="btn full" onclick="pushOn()">🔔 이 기기에서 알림 켜기</button>`;
+}
+function loadScript(src){ return new Promise((res, rej)=>{ const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = ()=>rej(new Error('불러오기 실패')); document.head.appendChild(s); }); }
+async function fcmToken(){
+  if(!window.firebase || !firebase.messaging){
+    await loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+    await loadScript('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
+  }
+  if(!firebase.apps.length) firebase.initializeApp(FCM_CFG);
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  return await firebase.messaging().getToken({vapidKey: FCM_VAPID, serviceWorkerRegistration: reg});
+}
+const devName = () => { const u = navigator.userAgent; const m = u.match(/;\s*([^;)]+?)\s+Build\//) || u.match(/\(([^;)]+)/); return ((m && m[1]) || '기기') + (/SamsungBrowser/.test(u) ? ' · 삼성인터넷' : /EdgA/.test(u) ? ' · 엣지' : / Chrome\//.test(u) ? ' · 크롬' : ''); };
+async function pushOn(){
+  try{
+    loading(true);
+    const p = await Notification.requestPermission();
+    if(p !== 'granted') throw new Error('알림을 허용해야 켤 수 있어요');
+    const t = await fcmToken(); if(!t) throw new Error('알림 등록에 실패했어요');
+    await api('pushRegister', key(), t, devName());
+    LS.set('cp_push', t); LS.set('cp_push_at', String(Date.now()));
+    toast('🔔 알림을 켰어요'); const b = $('#pushBox'); if(b) b.innerHTML = pushBoxHtml();
+  }catch(e){ toast('⚠️ ' + (e.message||e), 4000); }
+  finally{ loading(false); }
+}
+async function pushOff(){
+  const t = LS.get('cp_push'); LS.del('cp_push');
+  try{ if(t) await api('pushUnregister', key(), t); if(window.firebase && firebase.apps.length) await firebase.messaging().deleteToken(); }catch(e){}
+  toast('알림을 껐어요'); const b = $('#pushBox'); if(b) b.innerHTML = pushBoxHtml();
+}
+async function pushTestNow(){ try{ const r = await call('pushTest'); toast(r && r.sent ? '🔔 알림을 보냈어요 · 잠시 뒤 휴대폰 알림을 확인하세요' : '⚠️ 보내지 못했어요: ' + ((r && r.errors && r.errors[0]) || '등록된 기기 없음'), 5000); }catch(e){ toast('⚠️ ' + (e.message||e), 5000); } }
+// 켜 둔 기기는 하루 한 번 등록을 새로 고침 (토큰이 바뀔 수 있어서)
+async function pushRefresh(){
+  if(!CAN_PUSH || Notification.permission !== 'granted' || !LS.get('cp_push')) return;
+  if(Date.now() - Number(LS.get('cp_push_at')||0) < 86400000) return;
+  try{ const t = await fcmToken(); if(t){ if(t !== LS.get('cp_push')) await api('pushRegister', key(), t, devName()); LS.set('cp_push', t); LS.set('cp_push_at', String(Date.now())); } }catch(e){}
+}
+// 채팅을 보낸 뒤: 상대가 지금 채팅방에 없으면 휴대폰 알림
+function chPush(m){
+  const o = (CH.st[chOt()] && CH.st[chOt()].o) || 0;
+  if(Date.now() - o < 30000) return;
+  const txt = m.kind === 'text' ? m.text : m.kind === 'sticker' ? ((m.text||'').startsWith('a:') && ANI[m.text.slice(2)] ? ANI[m.text.slice(2)][0] + ' ' + ANI[m.text.slice(2)][1] : (STK_ART[m.text] ? '스티커 ' + STK_ART[m.text].n : m.text)) : '';
+  api('pushNotify', key(), m.kind, String(txt||'').slice(0, 120)).catch(()=>{});
+}
+// 채팅방에 있는 동안 '보고 있음' 표시 (알림 중복 방지)
+let onlineT = null;
+function chOnline(on){
+  clearInterval(onlineT);
+  if(!CH.room) return;
+  const put = v => fbReq(`s/${chMe()}/o`, 'PUT', v).catch(()=>{});
+  if(on){ put({'.sv':'timestamp'}); onlineT = setInterval(()=>{ if(!document.hidden && CH.open) put({'.sv':'timestamp'}); }, 20000); }
+  else put(0);
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e=>{ if(e.data && e.data.openChat && S.d) openChat(); });
 /* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
 function moveDayForm(ds){
   const r = dayOf(ds)||{}, ps = photosOn(ds).filter(p=>!p.local), pls = placesOn(ds);
@@ -2108,6 +2176,8 @@ function openSettings(){
     <div class="muted" style="font-size:11px;margin-top:4px">생일을 넣으면 홈에 별자리·운세·바이오리듬이 나오고, 캘린더에 생일이 자동 표시돼요.</div>
     <div class="lbl">이 기기에서 나는</div><select id="sMe"><option value="1" ${S.me==='1'?'selected':''}>${esc(nm(1))}</option><option value="2" ${S.me==='2'?'selected':''}>${esc(nm(2))}</option></select>
     <div class="lbl">새 비밀번호 (바꿀 때만 입력 · 둘 다 다시 로그인)</div><input id="sP" type="password" placeholder="4자 이상">
+    <div class="lbl">🔔 휴대폰 알림 <span class="muted" style="font-size:11px">· 채팅 · 오늘/내일 기념일</span></div>
+    <div id="pushBox">${pushBoxHtml()}</div>
     <div class="lbl">⏰ 기념일 메일 알림 <span class="muted" style="font-size:11px">· 당일 · 하루 전 · 일주일 전 아침 8시</span></div>
     <label class="lchk" style="margin-top:0"><input type="checkbox" id="nA" ${st['알림']!==''&&st['알림']!=='N'?'checked':''}> 알림 받기</label>
     <div class="row" style="margin-top:6px"><input id="m1" type="email" placeholder="${esc(nm(1))} 메일" value="${esc(st['메일1']||'')}"><input id="m2" type="email" placeholder="${esc(nm(2))} 메일" value="${esc(st['메일2']||'')}"></div>
