@@ -433,7 +433,7 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
     <p>둘만의 기념일 · 일정 · 사진 · 쪽지</p>
     <div id="lgExec" hidden>
       <p style="font-size:13px;margin:0 0 8px">처음 한 번만 연결이 필요해요.<br>구글 링크로 연 앱에서 <b>⚙️ 설정 → ⚡ 빠른 앱 열기</b>를 누르거나,<br>구글 링크(…/exec) 주소를 붙여넣어 주세요.</p>
-      <input id="execIn" placeholder="https://script.google.com/macros/s/…/exec">
+      <input id="execIn" placeholder="받은 링크나 …/exec 주소를 붙여넣기">
       <button class="btn full" onclick="setExec()">연결하기</button>
     </div>
     <div id="lgPin">
@@ -500,7 +500,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.7.0';
+const FRONT_VER = 'v3.7.1';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1346,7 +1346,7 @@ async function chVoice(fid, mime, btn){
 async function chRecStart(){
   chPanel(''); if(CH.rec) return;
   let stream; try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }catch(e){ return toast('🎙️ 마이크 권한을 허용해 주세요'); }
-  const mt = ['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const mt = ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const mr = new MediaRecorder(stream, mt?{mimeType:mt}:{}), chunks = [], at = Date.now();
   mr.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = ()=>{ stream.getTracks().forEach(t=>t.stop()); const r = CH.rec; CH.rec = null; clearInterval(r.t); $('#chRec').hidden = true; $('#chBar').hidden = false;
@@ -1584,7 +1584,7 @@ async function recStart(){
   let stream;
   try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
   catch(e){ return toast('🎙️ 마이크를 쓸 수 없어요 — 브라우저에서 마이크 권한을 허용해 주세요'); }
-  const mt = ['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const mt = ['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   let mr; try{ mr = new MediaRecorder(stream, mt ? {mimeType:mt} : {}); }catch(e){ stream.getTracks().forEach(t=>t.stop()); return toast('이 브라우저는 녹음을 지원하지 않아요'); }
   const chunks = [], at = Date.now();
   mr.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
@@ -2610,8 +2610,10 @@ function closeModal(){ $('#modal').hidden = true; }
 $('#pin').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
 try{ $('#lgVer').textContent = '화면 ' + FRONT_VER + ' · ' + (IS_GAS ? (window.GAS_MODE ? '구글 링크' : '구글 링크(예비)') : '빠른 앱'); }catch(e){}
 function setExec(){
-  const v = $('#execIn').value.trim();
-  if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(v)) return toast('…/exec 로 끝나는 구글 링크를 넣어 주세요');
+  let v = $('#execIn').value.trim();
+  const m = v.match(/[#&]s=([^&\s]+)/); if(m){ try{ v = decodeURIComponent(m[1]); }catch(e){} }
+  const m2 = v.match(/https:\/\/script\.google\.com\/[^\s]+?\/exec/); if(m2) v = m2[0];
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)) return toast('…/exec 로 끝나는 구글 링크를 넣어 주세요');
   APP_EXEC = v; LS.set('cp_exec', v); $('#lgExec').hidden = true; $('#lgPin').hidden = false;
 }
 if(!IS_GAS && !APP_EXEC){ $('#lgExec').hidden = false; $('#lgPin').hidden = true; }

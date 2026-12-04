@@ -1,4 +1,4 @@
-// 연인 캘린더 서비스워커 v2 — 홈 화면 설치 + 휴대폰 알림 받기
+// 연인 캘린더 서비스워커 v3 — 홈 화면 설치 + 휴대폰 알림 받기
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {});
@@ -9,8 +9,7 @@ self.addEventListener('push', e => {
   const m = d.data || d.notification || d;
   e.waitUntil((async () => {
     // 채팅 알림인데 앱을 보고 있으면 띄우지 않음
-    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (m.tag === 'chat' && list.some(c => c.visibilityState === 'visible' && c.url.includes('/camera/couple/'))) return;
+    // 아이폰은 알림을 안 띄우면 알림 권한이 꺼질 수 있어서 항상 띄움 (보고 있을 땐 애초에 안 보냄)
     await self.registration.showNotification(m.title || '💕 우리 캘린더', {
       body: m.body || '', tag: m.tag || 'couple', renotify: true,
       icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [80, 40, 80],
