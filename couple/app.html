@@ -250,6 +250,7 @@ body.noscroll{overflow:hidden}
 @keyframes aWalk{0%{transform:translateX(-14px)}50%{transform:translateX(14px) scaleX(1)}51%{transform:translateX(14px) scaleX(-1)}100%{transform:translateX(-14px) scaleX(-1)}}
 @keyframes aTilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-18deg)}60%{transform:rotate(10deg)}}
 @keyframes aText{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.typing{color:var(--acc);font-weight:700}.typing i{font-style:normal;animation:blink 1.2s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 .gear.spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -481,10 +482,10 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
 <div id="loading" hidden><div>💗</div></div>
 <div id="toast"></div>
 <div id="chat" hidden>
-  <div class="chd"><button class="chb" onclick="closeChat()">‹</button><div class="cht"><b id="chN"></b><small id="chS"></small></div><button class="chb" onclick="chPoll()" title="새로고침">↻</button></div>
+  <div class="chd"><button class="chb" onclick="closeChat()">‹</button><div class="cht"><b id="chN"></b><small id="chS"></small></div><button class="chb" onclick="chDisconnect();chConnect()" title="다시 연결">↻</button></div>
   <div id="chL" class="chl"></div>
   <div id="chRec" class="chrec" hidden><span class="recdot"></span> 녹음 중 <b id="chRecT">0:00</b><button class="btn gray" onclick="chRecCancel()">취소</button><button class="btn" onclick="chRecStop()">보내기</button></div>
-  <div id="chBar" class="chi"><button class="chpb" onclick="chPanel('plus')">＋</button><textarea id="chT" rows="1" placeholder="메시지 입력" oninput="chGrow(this)"></textarea><button class="chpb" onclick="chPanel('stk')">😊</button><button id="chSend" class="chsend" onclick="chSendText()">➤</button></div>
+  <div id="chBar" class="chi"><button class="chpb" onclick="chPanel('plus')">＋</button><textarea id="chT" rows="1" placeholder="메시지 입력" oninput="chGrow(this);chTyping()"></textarea><button class="chpb" onclick="chPanel('stk')">😊</button><button id="chSend" class="chsend" onclick="chSendText()">➤</button></div>
   <div id="chP" class="chp" hidden></div>
   <input type="file" id="chFi" accept="image/*" multiple hidden><input type="file" id="chVi" accept="audio/*" capture hidden><input type="file" id="chVi2" accept="audio/*,.m4a,.mp3,.amr,.3gp,.aac,.wav,.ogg,.webm" hidden>
 </div>
@@ -499,7 +500,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.5.0';
+const FRONT_VER = 'v3.6.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -907,7 +908,8 @@ function enterApp(){
   $('#login').hidden = true; $('#app').hidden = false;
   render();
   if(!S.d._snap) setTimeout(markSeen, 1500);
-  if(!CH.bound){ CH.bound = true; chBind(); chLoadCache().then(chBadge); setTimeout(chPoll, 2500); }
+  if(!CH.bound){ CH.bound = true; chBind(); }
+  if(!CH.room) setTimeout(chInit, 1500);
   setTimeout(checkInbox, 300);
   if(!S.d.settings['시작일']) setTimeout(()=>{ toast('처음 만난 날을 설정해 주세요 💕'); openSettings(); }, 400);
 }
@@ -1119,10 +1121,12 @@ const ANI = {
 };
 const CH_EMO = '😘 🥰 😍 😊 😂 🤣 😭 🥺 😤 😴 🤤 😋 🤗 🫶 👍 👏 🙏 💪 ✌️ 💕 ❤️ 💔 🔥 ✨ 🎉 🍻 🍺 🍗 ☕ 🌙 🌸 🐶 🐱 🐻 🐰 🍀'.split(' ');
 const CH_REACT = ['❤️','😂','👍','😮','😢','🔥'];
-const CH = {msgs:{}, since:0, r1:0, r2:0, open:false, timer:null, busy:false, older:true, loaded:false, panel:'', last:0, rec:null};
+const CH = {msgs:{}, st:{}, open:false, older:true, loaded:false, panel:'', rec:null, es:null, es2:null, live:false, timer:null};
+const FB = 'https://couple-calendar-chat-default-rtdb.asia-southeast1.firebasedatabase.app';
 const chMe = () => S.me, chOt = () => oth();
 const chList = () => Object.values(CH.msgs).sort((a,b)=>(a.pending?1:0)-(b.pending?1:0) || a.t-b.t || (a.ID<b.ID?-1:1));
-const chUnread = () => { const my = CH['r'+chMe()]||0; return chList().filter(m=>m['작성자']===chOt() && m.t>my && m['삭제']!=='Y').length; };
+const chRd = c => (CH.st[c] && CH.st[c].r) || 0;
+const chUnread = () => { const my = chRd(chMe()); return chList().filter(m=>m['작성자']===chOt() && m.t>my && m['삭제']!=='Y').length; };
 function chBadge(){
   const b = $('nav [data-t=chat]'); if(!b) return;
   const n = CH.loaded ? chUnread() : 0; let e = b.querySelector('.cnt');
@@ -1130,39 +1134,84 @@ function chBadge(){
   if(!e){ e = document.createElement('i'); e.className = 'cnt'; b.appendChild(e); }
   e.textContent = n > 99 ? '99+' : n;
 }
-function chMerge(res){
-  if(!res) return [];
-  const fresh = [];
-  (res.msgs||[]).forEach(m=>{ const o = CH.msgs[m.ID]; if(!o || m.u >= (o.u||0)){ if(!o) fresh.push(m); CH.msgs[m.ID] = m; } });
-  Object.keys(CH.msgs).forEach(k=>{ if(CH.msgs[k].pending && CH.msgs[k].done) delete CH.msgs[k]; });
-  if(res.cv) CH.since = Math.max(CH.since, res.cv);
-  if(res.r1 !== undefined){ CH.r1 = Math.max(CH.r1, res.r1||0); CH.r2 = Math.max(CH.r2, res.r2||0); }
-  CH.loaded = true;
-  IDB.set('chat', {since:CH.since, r1:CH.r1, r2:CH.r2, msgs:chList().filter(m=>!m.pending).slice(-200)});
+/* ── 실시간 통로 (Firebase) ── */
+const fbm = (id, o) => o && ({ID:id, '작성자':String(o.a||''), '종류':o.k||'text', '내용':o.c||'', '파일ID':o.f||'', '썸네일ID':o.th||'', '형식':o.mi||'', '길이':o.s||'', '반응1':o.r1||'', '반응2':o.r2||'', '삭제':o.d?'Y':'', t:Number(o.t)||0});
+const fbUrl = p => `${FB}/rooms/${CH.room}/${p}.json`;
+async function fbReq(p, method, body){
+  const r = await fetch(fbUrl(p), {method, body: body===undefined ? undefined : JSON.stringify(body)});
+  if(!r.ok) throw new Error('채팅 서버 ' + r.status); return r.json();
+}
+function chStore(){ clearTimeout(CH.saveT); CH.saveT = setTimeout(()=>IDB.set('chat2', {room:CH.room, st:CH.st, msgs:chList().filter(m=>!m.pending).slice(-300)}), 800); }
+function chApply(path, data, patch){
+  // path: '/' 또는 '/<id>' 또는 '/<id>/<필드>'
+  const seg = path.split('/').filter(Boolean), fresh = [];
+  const setMsg = (id, o) => { if(o === null){ delete CH.msgs[id]; return; } const m = fbm(id, o); if(!CH.msgs[id]) fresh.push(m); CH.msgs[id] = m; };
+  if(!seg.length){
+    if(!patch){ Object.keys(CH.msgs).forEach(k=>{ if(!CH.msgs[k].pending) delete CH.msgs[k]; }); }
+    Object.entries(data||{}).forEach(([id,o])=>setMsg(id, o));
+  } else if(seg.length === 1){
+    const cur = CH.raw && CH.raw[seg[0]];
+    setMsg(seg[0], data === null ? null : (patch ? Object.assign({}, cur, data) : data));
+  } else {
+    const id = seg[0], cur = Object.assign({}, CH.raw && CH.raw[id]); cur[seg[1]] = data; setMsg(id, cur);
+  }
+  // 원본도 같이 들고 있음 (필드 단위 수정용)
+  CH.raw = CH.raw || {};
+  if(!seg.length){ if(!patch) CH.raw = {}; Object.assign(CH.raw, data||{}); }
+  else if(seg.length === 1){ if(data === null) delete CH.raw[seg[0]]; else CH.raw[seg[0]] = patch ? Object.assign({}, CH.raw[seg[0]], data) : data; }
+  else { CH.raw[seg[0]] = Object.assign({}, CH.raw[seg[0]], {[seg[1]]: data}); }
+  CH.loaded = true; chStore();
   return fresh;
 }
+function chStream(url, onEv){
+  const es = new EventSource(url);
+  const h = e => { try{ const j = JSON.parse(e.data); if(j) onEv(j.path, j.data, e.type === 'patch'); }catch(x){} };
+  es.addEventListener('put', h); es.addEventListener('patch', h);
+  es.onopen = ()=>{ CH.live = true; chStatus(); };
+  es.onerror = ()=>{ CH.live = false; chStatus(); };
+  return es;
+}
+function chConnect(){
+  if(!CH.room || CH.es || document.hidden) return;
+  CH.es = chStream(fbUrl('m') + '?orderBy=%22%24key%22&limitToLast=300', (path, data, patch)=>{
+    const fresh = chApply(path, data, patch).filter(m=>m['작성자']===chOt());
+    Object.keys(CH.msgs).forEach(k=>{ if(CH.msgs[k].pending && CH.msgs[k].sentId && CH.msgs[CH.msgs[k].sentId]) delete CH.msgs[k]; });
+    if(CH.open){ chRender(); chMarkRead(); }
+    else if(fresh.length && CH.ready){ const m = fresh[fresh.length-1]; toast(`💬 ${nm(chOt())}: ${chPreview(m)}`); }
+    CH.ready = true; chBadge();
+  });
+  CH.es2 = chStream(fbUrl('s'), (path, data)=>{
+    const seg = path.split('/').filter(Boolean);
+    if(!seg.length) CH.st = data || {};
+    else if(seg.length === 1) CH.st[seg[0]] = data || {};
+    else { CH.st[seg[0]] = Object.assign({}, CH.st[seg[0]], {[seg[1]]: data}); }
+    if(CH.open){ chRender(); chStatus(); } chBadge(); chStore();
+  });
+}
+function chDisconnect(){ [CH.es, CH.es2].forEach(e=>{ if(e) e.close(); }); CH.es = CH.es2 = null; CH.live = false; CH.ready = false; }
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) chDisconnect(); else if(S.d && CH.room) chConnect(); });
 async function chLoadCache(){
   if(CH.cacheTried) return; CH.cacheTried = true;
-  try{ const c = await IDB.get('chat'); if(c && c.msgs){ c.msgs.forEach(m=>CH.msgs[m.ID]=m); CH.since = c.since||0; CH.r1 = c.r1||0; CH.r2 = c.r2||0; CH.loaded = true; } }catch(e){}
+  try{ const c = await IDB.get('chat2'); if(c && c.msgs && c.room === CH.room){ c.msgs.forEach(m=>CH.msgs[m.ID]=m); CH.st = c.st || {}; CH.loaded = true; } }catch(e){}
 }
-const chReadTs = () => CH.open && !document.hidden ? chList().filter(m=>m['작성자']===chOt()).reduce((x,m)=>Math.max(x,m.t),0) : 0;
-async function chPoll(){
-  if(!S.d || !S.me) return; if(CH.busy){ CH.again = true; return; } CH.busy = true;
-  try{
-    await chLoadCache();
-    const res = await api('chatPoll', key(), CH.since, chReadTs());
-    const fresh = chMerge(res).filter(m=>m['작성자']===chOt());
-    if(CH.open) chRender(); else if(fresh.length){ const m = fresh[fresh.length-1]; toast(`💬 ${nm(chOt())}: ${chPreview(m)}`); }
-    chBadge();
-  }catch(e){ if(CH.open) $('#chS').textContent = '⚠️ 연결이 잠깐 끊겼어요'; }
-  finally{ CH.busy = false; if(CH.again){ CH.again = false; setTimeout(chPoll, 50); } else chSchedule(); }
+function chInit(){
+  CH.room = S.d && S.d.chatRoom; if(!CH.room) return false;
+  chLoadCache().then(()=>{ chBadge(); chConnect(); });
+  return true;
 }
-function chSchedule(){
-  clearTimeout(CH.timer);
-  if(document.hidden || !S.d) return;
-  CH.timer = setTimeout(chPoll, CH.open ? 3000 : 25000);
+function chMarkRead(){
+  if(!CH.open || document.hidden) return;
+  const last = chList().filter(m=>m['작성자']===chOt()).reduce((x,m)=>Math.max(x,m.t),0);
+  if(last > chRd(chMe())){ CH.st[chMe()] = Object.assign({}, CH.st[chMe()], {r:last}); fbReq(`s/${chMe()}/r`, 'PUT', last).catch(()=>{}); chBadge(); }
 }
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.d){ chPoll(); } else clearTimeout(CH.timer); });
+let typT = 0;
+function chTyping(){ const now = Date.now(); if(now - typT < 2500 || !CH.room) return; typT = now; fbReq(`s/${chMe()}/y`, 'PUT', {'.sv':'timestamp'}).catch(()=>{}); }
+function chStatus(){
+  const el = $('#chS'); if(!el || !CH.open) return;
+  const y = (CH.st[chOt()] && CH.st[chOt()].y) || 0;
+  if(y && Date.now() - y < 5000){ el.innerHTML = `<span class="typing">✍️ 입력 중<i>.</i><i>.</i><i>.</i></span>`; clearTimeout(CH.tyT); CH.tyT = setTimeout(chStatus, 5200 - (Date.now()-y)); return; }
+  el.innerHTML = CH.live ? seenLabel() : '연결 중…';
+}
 function chPreview(m){
   if(m['삭제']==='Y') return '삭제된 메시지';
   if(m['종류']==='photo') return '📷 사진'; if(m['종류']==='voice') return '🎙️ 음성';
@@ -1171,16 +1220,16 @@ function chPreview(m){
 }
 /* 열기 · 닫기 */
 async function openChat(){
+  if(!CH.room && !chInit()){ toast('⚠️ 서버(Code.gs)를 v3.6.0으로 바꿔야 채팅을 쓸 수 있어요', 4000); return; }
   CH.open = true; $('#chat').hidden = false; document.body.classList.add('noscroll');
-  $('#chN').textContent = nm(chOt()); $('#chS').innerHTML = seenLabel();
-  await chLoadCache(); chRender(true);
-  chPoll();
+  $('#chN').textContent = nm(chOt());
+  await chLoadCache(); chRender(true); chStatus(); chConnect(); chMarkRead();
   try{ history.pushState({chat:1}, ''); }catch(e){}
 }
 function closeChat(fromPop){
   CH.open = false; $('#chat').hidden = true; document.body.classList.remove('noscroll'); chPanel(''); chRecCancel();
   if(!fromPop) try{ if(history.state && history.state.chat) history.back(); }catch(e){}
-  chBadge(); chSchedule();
+  chBadge();
 }
 window.addEventListener('popstate', ()=>{ if(CH.open) closeChat(true); });
 /* 그리기 */
@@ -1203,9 +1252,9 @@ function chBody(m){
 function chRender(toBottom){
   const box = $('#chL'); if(!box) return;
   const near = toBottom || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-  const L = chList(), otR = CH['r'+chOt()]||0; let h = '', lastDay = '';
+  const L = chList(), otR = chRd(chOt()); let h = '', lastDay = '';
   if(!L.length) h = `<div class="chempty">💬 ${esc(nm(chOt()))}에게 첫 메시지를 보내보세요<br><small>사진 · 음성 · 움직이는 스티커도 보낼 수 있어요</small></div>`;
-  else if(CH.older) h = `<button class="chold" onclick="chOlder()">이전 대화 더 보기</button>`;
+  else if(CH.older && L.length >= 300) h = `<button class="chold" onclick="chOlder()">이전 대화 더 보기</button>`;
   L.forEach((m,i)=>{
     const d = ymd(new Date(m.t)); if(d !== lastDay){ lastDay = d; h += `<div class="chday">${kdate(pd(d))}</div>`; }
     const mine = m['작성자']===chMe(), nx = L[i+1], pv = L[i-1];
@@ -1221,7 +1270,7 @@ function chRender(toBottom){
   box.innerHTML = h;
   box.querySelectorAll('img.chimg:not([src])').forEach(chImg);
   if(near) box.scrollTop = box.scrollHeight;
-  $('#chS').innerHTML = seenLabel();
+  chStatus();
 }
 async function chImg(el){
   const f = el.dataset.cf; if(!f) return;
@@ -1230,7 +1279,9 @@ async function chImg(el){
 async function chOlder(){
   const L = chList().filter(m=>!m.pending); if(!L.length) return;
   const box = $('#chL'), h0 = box.scrollHeight;
-  try{ const old = await call('chatHistory', L[0].t, 100); if(old.length < 100) CH.older = false; old.forEach(m=>{ if(!CH.msgs[m.ID]) CH.msgs[m.ID] = m; }); chRender(); box.scrollTop = box.scrollHeight - h0; }
+  try{ const r = await fetch(fbUrl('m') + '?orderBy=%22%24key%22&endAt=' + encodeURIComponent(JSON.stringify(L[0].ID)) + '&limitToLast=101'); const d = await r.json() || {};
+    const ids = Object.keys(d).filter(k=>k !== L[0].ID); if(ids.length < 100) CH.older = false;
+    CH.raw = CH.raw || {}; ids.forEach(k=>{ CH.raw[k] = d[k]; CH.msgs[k] = fbm(k, d[k]); }); chRender(); box.scrollTop = box.scrollHeight - h0; }
   catch(e){ toast('⚠️ ' + (e.message||e)); }
 }
 /* 보내기 */
@@ -1240,8 +1291,12 @@ async function chSend(m, tmp){
   CH.msgs[id] = loc; chRender(true);
   try{
     if(m.prep) Object.assign(m, await m.prep());
-    const res = await api('chatSend', key(), {kind:m.kind, text:m.text, fid:m.fid, thumb:m.thumb, mime:m.mime, sec:m.sec}, CH.since);
-    delete CH.msgs[id]; chMerge(res); chRender(true);
+    const o = {a:chMe(), k:m.kind, t:{'.sv':'timestamp'}};
+    if(m.text) o.c = m.text; if(m.fid) o.f = m.fid; if(m.thumb) o.th = m.thumb; if(m.mime) o.mi = m.mime; if(m.sec) o.s = Math.round(m.sec);
+    const r = await fbReq('m', 'POST', o);
+    if(CH.msgs[r.name]) delete CH.msgs[id]; else loc.sentId = r.name;
+    typT = 0; fbReq(`s/${chMe()}/y`, 'PUT', 0).catch(()=>{});
+    chRender(true);
   }catch(e){ loc.fail = true; loc.retry = m; chRender(); toast('⚠️ 못 보냈어요: ' + (e.message||e)); }
 }
 function chRetry(id){ const m = CH.msgs[id]; if(!m || !m.retry) return; delete CH.msgs[id]; chSend(m.retry, {blobUrl:m.blobUrl}); }
@@ -1332,8 +1387,8 @@ function chMenu(id){
     <div class="acts" style="margin-top:12px">${m['종류']==='text'?`<button class="btn gray" onclick="closeModal();chCopy('${id}')">📋 복사</button>`:''}
     ${mine?`<button class="btn red" onclick="closeModal();chDel('${id}')">🗑️ 삭제</button>`:''}<button class="btn gray" onclick="closeModal()">닫기</button></div>`);
 }
-async function chReact(id, e){ try{ chMerge(await api('chatReact', key(), id, e, CH.since)); chRender(); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
-async function chDel(id){ if(!confirm('이 메시지를 삭제할까요?')) return; try{ chMerge(await api('chatDelete', key(), id, CH.since)); chRender(); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
+async function chReact(id, e){ const cur = CH.msgs[id] && CH.msgs[id]['반응'+chMe()]; try{ await fbReq(`m/${id}/r${chMe()}`, cur===e ? 'DELETE' : 'PUT', cur===e ? undefined : e); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
+async function chDel(id){ if(!confirm('이 메시지를 삭제할까요?')) return; try{ await fbReq(`m/${id}`, 'PATCH', {d:1, c:'', r1:null, r2:null}); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
 function chCopy(id){ const t = CH.msgs[id]['내용']; try{ navigator.clipboard.writeText(t).then(()=>toast('복사했어요')); }catch(e){ toast('복사가 안 돼요'); } }
 function chPhoto(id){
   const m = CH.msgs[id]; if(!m || m.pending) return;
@@ -1348,7 +1403,7 @@ function chBind(){
   const end = ()=>{ if(chPress){ clearTimeout(chPress); chPress = null; } };
   box.addEventListener('touchstart', start, {passive:true}); box.addEventListener('touchend', end); box.addEventListener('touchmove', end, {passive:true});
   box.addEventListener('mousedown', start); box.addEventListener('mouseup', end); box.addEventListener('contextmenu', e=>{ const c = e.target.closest('.qm'); if(c){ e.preventDefault(); end(); chMenu(c.dataset.id); } });
-  box.addEventListener('scroll', ()=>{ if(box.scrollTop < 40 && CH.older && !CH.loadingOld && chList().length >= 100){ CH.loadingOld = true; chOlder().finally(()=>CH.loadingOld = false); } });
+  box.addEventListener('scroll', ()=>{ if(box.scrollTop < 40 && CH.older && !CH.loadingOld && chList().length >= 300){ CH.loadingOld = true; chOlder().finally(()=>CH.loadingOld = false); } });
 }
 
 /* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
