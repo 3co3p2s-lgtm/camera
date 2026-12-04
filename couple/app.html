@@ -167,6 +167,89 @@ main{padding:14px 14px 0}
 .vprev{margin-top:8px;background:var(--accl);border-radius:12px;padding:8px}
 .vprev audio{width:100%;height:36px;margin-bottom:4px}
 .seen{white-space:nowrap}.seen.on{color:#2e9d5b;font-weight:700}
+/* 채팅 */
+nav button{position:relative}
+nav .cnt{position:absolute;top:3px;left:50%;margin-left:6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;font-style:normal;font-weight:700;line-height:17px}
+body.noscroll{overflow:hidden}
+#chat{position:fixed;inset:0;z-index:1500;background:var(--bg);display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+#chat[hidden]{display:none}
+.chd{display:flex;align-items:center;gap:6px;padding:10px 8px;background:var(--card);border-bottom:1px solid var(--line)}
+.chb{width:40px;height:40px;border:0;background:none;font-size:26px;color:var(--text)}
+.cht{flex:1;display:flex;flex-direction:column}.cht b{font-size:17px}.cht small{font-size:11px;color:var(--sub)}
+.chl{flex:1;overflow-y:auto;padding:10px 10px 6px;-webkit-overflow-scrolling:touch}
+.chday{text-align:center;margin:14px 0 8px;font-size:11px;color:var(--sub)}
+.chday::before{content:'📅 '}
+.chold{display:block;margin:4px auto 8px;border:0;background:var(--accl);color:var(--acc);border-radius:14px;padding:6px 14px;font-size:12px}
+.chempty{text-align:center;color:var(--sub);margin-top:30vh;line-height:1.8}
+.qm{display:flex;gap:8px;margin-top:10px;user-select:none;-webkit-user-select:none}
+.qm.cont{margin-top:3px}
+.qm.me{justify-content:flex-end}
+.cav{width:38px;height:38px;border-radius:14px;background:var(--accl);color:var(--acc);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.qm.ot.cont{padding-left:46px}
+.cbox{max-width:76%;display:flex;flex-direction:column}
+.qm.me .cbox{align-items:flex-end}
+.cname{font-size:12px;color:var(--sub);margin:0 0 3px 2px}
+.crow{display:flex;align-items:flex-end;gap:5px}
+.cbody{display:flex;flex-direction:column;min-width:0}
+.qm.me .cbody{align-items:flex-end}
+.bb{padding:8px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.45;word-break:break-word;white-space:normal}
+.qm.me .bb{background:var(--acc);color:var(--acct);border-color:var(--acc)}
+.qm.me .bb a{color:inherit}
+.bb.del{background:none !important;color:var(--sub) !important;font-size:13px;border-style:dashed}
+.cmeta{display:flex;flex-direction:column;align-items:flex-end;font-size:10px;color:var(--sub);white-space:nowrap;flex:none}
+.qm.ot .cmeta{align-items:flex-start}
+.cmeta i{font-style:normal;color:#f2a20c;font-weight:800;font-size:11px}
+.cmeta .fail{color:#e5484d;font-weight:700;cursor:pointer}
+.creact{margin-top:-6px;align-self:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1px 6px;font-size:13px;position:relative;z-index:1}
+.qm.ot .creact{align-self:flex-start}
+.stkm img.cimg{width:110px;height:110px;display:block}
+.stkm.emo{font-size:56px;line-height:1.1}
+.bph{position:relative;border-radius:14px;overflow:hidden;background:var(--accl);min-width:120px;min-height:120px;max-width:220px}
+.bph img{display:block;max-width:220px;max-height:280px;width:100%;object-fit:cover}
+.bph .up{position:absolute;right:6px;bottom:6px;font-size:16px}
+.vbtn.ch{margin:0;border:0;background:none;padding:0;color:inherit}
+.qm.me .vbtn.ch.on{background:none;color:inherit}
+.chi{display:flex;align-items:flex-end;gap:6px;padding:8px;background:var(--card);border-top:1px solid var(--line);padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.chi textarea{flex:1;resize:none;height:38px;border:1px solid var(--line);border-radius:18px;padding:9px 12px;font-size:15px;line-height:1.35;max-height:110px;background:var(--bg);color:var(--text);font-family:inherit}
+.chpb{width:38px;height:38px;border:0;background:none;font-size:22px;color:var(--sub);flex:none}
+.chsend{width:38px;height:38px;border-radius:50%;border:0;background:var(--line);color:#fff;font-size:16px;flex:none}
+.chsend.on{background:var(--acc);color:var(--acct)}
+.chrec{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#ffe9ec;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.chrec b{flex:1;font-variant-numeric:tabular-nums}.chrec .btn{flex:0 0 auto;width:auto;padding:0 14px}
+.chp{background:var(--card);border-top:1px solid var(--line);max-height:42vh;overflow-y:auto}
+.chplus{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 10px}
+.chplus button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--text)}
+.chplus span{width:52px;height:52px;border-radius:18px;background:var(--accl);display:flex;align-items:center;justify-content:center;font-size:26px}
+.chst{display:flex;gap:4px;padding:8px 8px 4px;position:sticky;top:0;background:var(--card);z-index:1}
+.chst button{border:0;background:none;padding:5px 10px;border-radius:14px;font-size:13px;color:var(--sub)}
+.chst button.on{background:var(--accl);color:var(--acc);font-weight:700}
+.chsg{display:grid;gap:4px;padding:6px 8px 12px}
+.chsg.g-ani{grid-template-columns:repeat(4,1fr)}.chsg.g-art{grid-template-columns:repeat(5,1fr)}.chsg.g-emo{grid-template-columns:repeat(8,1fr)}
+.chsg button{border:0;background:none;padding:4px 0;border-radius:10px}
+.chsg button:active{background:var(--accl)}
+.chsg .sg img{width:48px;height:48px;display:block;margin:0 auto}.chsg .sg small{font-size:10px;color:var(--sub)}
+.chsg .se{font-size:28px}
+.chsg .sa .ani{transform:scale(.62);margin:-14px -10px}
+.chrx{display:flex;justify-content:space-around;font-size:30px}
+.chrx button{border:0;background:none;font-size:32px;border-radius:12px;padding:4px 6px}.chrx button.on{background:var(--accl)}
+/* 움직이는 스티커 */
+.ani{display:inline-flex;flex-direction:column;align-items:center;width:110px;padding:4px 0;cursor:pointer}
+.ani .ae{font-size:58px;line-height:1.05;display:inline-block}
+.ani b{font-size:20px;font-weight:900;letter-spacing:-.5px;text-shadow:-2px -2px 0 #fff,2px -2px 0 #fff,-2px 2px 0 #fff,2px 2px 0 #fff,0 3px 4px rgba(0,0,0,.15);white-space:nowrap}
+.ani .ae,.ani b{animation-duration:1s;animation-iteration-count:3;animation-timing-function:ease-in-out}
+.ani.go .ae,.ani.go b{animation-iteration-count:3}
+.a-beat .ae{animation-name:aBeat}.a-sway .ae{animation-name:aSway}.a-pop .ae{animation-name:aPop}.a-float .ae{animation-name:aFloat}
+.a-bounce .ae{animation-name:aBounce}.a-shake .ae{animation-name:aShake}.a-walk .ae{animation-name:aWalk}.a-tilt .ae{animation-name:aTilt}
+.ani b{animation-name:aText}
+@keyframes aBeat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+@keyframes aSway{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@keyframes aPop{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes aFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes aBounce{0%,100%{transform:translateY(0)}30%{transform:translateY(-16px)}50%{transform:translateY(0)}65%{transform:translateY(-6px)}}
+@keyframes aShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px) rotate(-6deg)}40%,80%{transform:translateX(6px) rotate(6deg)}}
+@keyframes aWalk{0%{transform:translateX(-14px)}50%{transform:translateX(14px) scaleX(1)}51%{transform:translateX(14px) scaleX(-1)}100%{transform:translateX(-14px) scaleX(-1)}}
+@keyframes aTilt{0%,100%{transform:rotate(0)}30%{transform:rotate(-18deg)}60%{transform:rotate(10deg)}}
+@keyframes aText{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 .gear.spin{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -389,6 +472,7 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
     <button data-t="cal" onclick="go('cal')"><span>📅</span>캘린더</button>
     <button data-t="album" onclick="go('album')"><span>📷</span>앨범</button>
     <button data-t="us" onclick="go('us')"><span>💞</span>우리둘</button>
+    <button data-t="chat" onclick="openChat()"><span>💬</span>채팅</button>
     <button data-t="more" onclick="go('more')"><span>✨</span>더보기</button>
   </div></nav>
 </div>
@@ -396,6 +480,14 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
 <div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="sheet" id="mb"></div></div>
 <div id="loading" hidden><div>💗</div></div>
 <div id="toast"></div>
+<div id="chat" hidden>
+  <div class="chd"><button class="chb" onclick="closeChat()">‹</button><div class="cht"><b id="chN"></b><small id="chS"></small></div><button class="chb" onclick="chPoll()" title="새로고침">↻</button></div>
+  <div id="chL" class="chl"></div>
+  <div id="chRec" class="chrec" hidden><span class="recdot"></span> 녹음 중 <b id="chRecT">0:00</b><button class="btn gray" onclick="chRecCancel()">취소</button><button class="btn" onclick="chRecStop()">보내기</button></div>
+  <div id="chBar" class="chi"><button class="chpb" onclick="chPanel('plus')">＋</button><textarea id="chT" rows="1" placeholder="메시지 입력" oninput="chGrow(this)"></textarea><button class="chpb" onclick="chPanel('stk')">😊</button><button id="chSend" class="chsend" onclick="chSendText()">➤</button></div>
+  <div id="chP" class="chp" hidden></div>
+  <input type="file" id="chFi" accept="image/*" multiple hidden><input type="file" id="chVi" accept="audio/*" capture hidden><input type="file" id="chVi2" accept="audio/*,.m4a,.mp3,.amr,.3gp,.aac,.wav,.ogg,.webm" hidden>
+</div>
 <input type="file" id="fileIn" accept="image/*" multiple hidden>
 <input type="file" id="fileIn2" multiple hidden>
 
@@ -407,7 +499,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.4.0';
+const FRONT_VER = 'v3.5.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -815,6 +907,7 @@ function enterApp(){
   $('#login').hidden = true; $('#app').hidden = false;
   render();
   if(!S.d._snap) setTimeout(markSeen, 1500);
+  if(!CH.bound){ CH.bound = true; chBind(); chLoadCache().then(chBadge); setTimeout(chPoll, 2500); }
   setTimeout(checkInbox, 300);
   if(!S.d.settings['시작일']) setTimeout(()=>{ toast('처음 만난 날을 설정해 주세요 💕'); openSettings(); }, 400);
 }
@@ -1017,6 +1110,247 @@ async function markSeen(){
 }
 setInterval(()=>{ const el = $('#hSeen'); if(el && S.d) el.innerHTML = seenLabel(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.d && S.me) markSeen(); });
+/* ═════════ 💬 채팅 ═════════ */
+const ANI = {
+  love:['💗','사랑해','#ff4f86','beat'], miss:['🥺','보고싶어','#7a6cff','sway'], kiss:['💋','쪽♥','#ff3f6c','pop'], hug:['🤗','안아줘','#ff8a3d','beat'],
+  night:['🌙','잘자','#5b6cd6','float'], morning:['☀️','굿모닝','#ff9f1a','float'], thx:['🙏','고마워','#2fa36b','bounce'], sorry:['😢','미안해','#5a8fd6','shake'],
+  hungry:['🍚','배고파','#e0781e','bounce'], home:['🚶','집 가는 중','#3d9be0','walk'], lol:['🤣','ㅋㅋㅋㅋ','#f2a20c','shake'], cheers:['🍻','짠!','#e09a12','tilt'],
+  fighting:['💪','힘내!','#e8504a','bounce'], angry:['😤','흥!','#e5484d','shake'], wait:['⏰','기다려','#8a6be0','sway'], ok:['👌','오키','#2fa36b','pop']
+};
+const CH_EMO = '😘 🥰 😍 😊 😂 🤣 😭 🥺 😤 😴 🤤 😋 🤗 🫶 👍 👏 🙏 💪 ✌️ 💕 ❤️ 💔 🔥 ✨ 🎉 🍻 🍺 🍗 ☕ 🌙 🌸 🐶 🐱 🐻 🐰 🍀'.split(' ');
+const CH_REACT = ['❤️','😂','👍','😮','😢','🔥'];
+const CH = {msgs:{}, since:0, r1:0, r2:0, open:false, timer:null, busy:false, older:true, loaded:false, panel:'', last:0, rec:null};
+const chMe = () => S.me, chOt = () => oth();
+const chList = () => Object.values(CH.msgs).sort((a,b)=>(a.pending?1:0)-(b.pending?1:0) || a.t-b.t || (a.ID<b.ID?-1:1));
+const chUnread = () => { const my = CH['r'+chMe()]||0; return chList().filter(m=>m['작성자']===chOt() && m.t>my && m['삭제']!=='Y').length; };
+function chBadge(){
+  const b = $('nav [data-t=chat]'); if(!b) return;
+  const n = CH.loaded ? chUnread() : 0; let e = b.querySelector('.cnt');
+  if(!n){ if(e) e.remove(); return; }
+  if(!e){ e = document.createElement('i'); e.className = 'cnt'; b.appendChild(e); }
+  e.textContent = n > 99 ? '99+' : n;
+}
+function chMerge(res){
+  if(!res) return [];
+  const fresh = [];
+  (res.msgs||[]).forEach(m=>{ const o = CH.msgs[m.ID]; if(!o || m.u >= (o.u||0)){ if(!o) fresh.push(m); CH.msgs[m.ID] = m; } });
+  Object.keys(CH.msgs).forEach(k=>{ if(CH.msgs[k].pending && CH.msgs[k].done) delete CH.msgs[k]; });
+  if(res.cv) CH.since = Math.max(CH.since, res.cv);
+  if(res.r1 !== undefined){ CH.r1 = Math.max(CH.r1, res.r1||0); CH.r2 = Math.max(CH.r2, res.r2||0); }
+  CH.loaded = true;
+  IDB.set('chat', {since:CH.since, r1:CH.r1, r2:CH.r2, msgs:chList().filter(m=>!m.pending).slice(-200)});
+  return fresh;
+}
+async function chLoadCache(){
+  if(CH.cacheTried) return; CH.cacheTried = true;
+  try{ const c = await IDB.get('chat'); if(c && c.msgs){ c.msgs.forEach(m=>CH.msgs[m.ID]=m); CH.since = c.since||0; CH.r1 = c.r1||0; CH.r2 = c.r2||0; CH.loaded = true; } }catch(e){}
+}
+const chReadTs = () => CH.open && !document.hidden ? chList().filter(m=>m['작성자']===chOt()).reduce((x,m)=>Math.max(x,m.t),0) : 0;
+async function chPoll(){
+  if(!S.d || !S.me) return; if(CH.busy){ CH.again = true; return; } CH.busy = true;
+  try{
+    await chLoadCache();
+    const res = await api('chatPoll', key(), CH.since, chReadTs());
+    const fresh = chMerge(res).filter(m=>m['작성자']===chOt());
+    if(CH.open) chRender(); else if(fresh.length){ const m = fresh[fresh.length-1]; toast(`💬 ${nm(chOt())}: ${chPreview(m)}`); }
+    chBadge();
+  }catch(e){ if(CH.open) $('#chS').textContent = '⚠️ 연결이 잠깐 끊겼어요'; }
+  finally{ CH.busy = false; if(CH.again){ CH.again = false; setTimeout(chPoll, 50); } else chSchedule(); }
+}
+function chSchedule(){
+  clearTimeout(CH.timer);
+  if(document.hidden || !S.d) return;
+  CH.timer = setTimeout(chPoll, CH.open ? 3000 : 25000);
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.d){ chPoll(); } else clearTimeout(CH.timer); });
+function chPreview(m){
+  if(m['삭제']==='Y') return '삭제된 메시지';
+  if(m['종류']==='photo') return '📷 사진'; if(m['종류']==='voice') return '🎙️ 음성';
+  if(m['종류']==='sticker') return ANI[(m['내용']||'').slice(2)] ? '🎞️ ' + ANI[m['내용'].slice(2)][1] : (STK_ART[m['내용']] ? '스티커 ' + STK_ART[m['내용']].n : m['내용']);
+  return String(m['내용']).slice(0, 40);
+}
+/* 열기 · 닫기 */
+async function openChat(){
+  CH.open = true; $('#chat').hidden = false; document.body.classList.add('noscroll');
+  $('#chN').textContent = nm(chOt()); $('#chS').innerHTML = seenLabel();
+  await chLoadCache(); chRender(true);
+  chPoll();
+  try{ history.pushState({chat:1}, ''); }catch(e){}
+}
+function closeChat(fromPop){
+  CH.open = false; $('#chat').hidden = true; document.body.classList.remove('noscroll'); chPanel(''); chRecCancel();
+  if(!fromPop) try{ if(history.state && history.state.chat) history.back(); }catch(e){}
+  chBadge(); chSchedule();
+}
+window.addEventListener('popstate', ()=>{ if(CH.open) closeChat(true); });
+/* 그리기 */
+const chTime = t => { const d = new Date(t), h = d.getHours(); return `${h<12?'오전':'오후'} ${h%12||12}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const bigEmoji = s => { const t = String(s).trim(); return t && t.length <= 12 && /^(\p{Extended_Pictographic}|️|‍|\s)+$/u.test(t) && [...t.replace(/\s/g,'')].filter(c=>/\p{Extended_Pictographic}/u.test(c)).length <= 3; };
+function aniHtml(k){ const a = ANI[k]; if(!a) return ''; return `<div class="ani a-${a[3]}" onclick="this.classList.remove('go');void this.offsetWidth;this.classList.add('go')"><span class="ae">${a[0]}</span><b style="color:${a[2]}">${a[1]}</b></div>`; }
+function chBody(m){
+  if(m['삭제']==='Y') return `<div class="bb del">삭제된 메시지예요</div>`;
+  const k = m['종류'], c = m['내용']||'';
+  if(k==='sticker'){
+    if(c.startsWith('a:')) return `<div class="stkm">${aniHtml(c.slice(2))}</div>`;
+    if(STK_ART[c]) return `<div class="stkm"><img class="cimg" src="${STK_ART[c].src}" alt="${STK_ART[c].n}"></div>`;
+    return `<div class="stkm emo">${esc(c)}</div>`;
+  }
+  if(k==='photo') return `<div class="bph" onclick="chPhoto('${m.ID}')"><img class="chimg" data-cf="${esc(m['썸네일ID']||m['파일ID'])}" ${m.blobUrl?`src="${m.blobUrl}"`:''} alt="">${m.pending?'<span class="up">⏳</span>':''}</div>`;
+  if(k==='voice') return `<div class="bb"><button class="vbtn ch" onclick="chVoice('${esc(m['파일ID'])}','${esc(m['형식']||'')}',this)"><span class="vi">${m.pending?'⏳':'▶'}</span> 음성 ${Number(m['길이'])>0?mmss(m['길이']):''}</button></div>`;
+  if(bigEmoji(c)) return `<div class="stkm emo">${esc(c)}</div>`;
+  return `<div class="bb">${richTxt(c).replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank">$1</a>')}</div>`;
+}
+function chRender(toBottom){
+  const box = $('#chL'); if(!box) return;
+  const near = toBottom || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const L = chList(), otR = CH['r'+chOt()]||0; let h = '', lastDay = '';
+  if(!L.length) h = `<div class="chempty">💬 ${esc(nm(chOt()))}에게 첫 메시지를 보내보세요<br><small>사진 · 음성 · 움직이는 스티커도 보낼 수 있어요</small></div>`;
+  else if(CH.older) h = `<button class="chold" onclick="chOlder()">이전 대화 더 보기</button>`;
+  L.forEach((m,i)=>{
+    const d = ymd(new Date(m.t)); if(d !== lastDay){ lastDay = d; h += `<div class="chday">${kdate(pd(d))}</div>`; }
+    const mine = m['작성자']===chMe(), nx = L[i+1], pv = L[i-1];
+    const sameNext = nx && nx['작성자']===m['작성자'] && chTime(nx.t)===chTime(m.t) && ymd(new Date(nx.t))===d;
+    const samePrev = pv && pv['작성자']===m['작성자'] && chTime(pv.t)===chTime(m.t) && ymd(new Date(pv.t))===d;
+    const rs = [m['반응1'], m['반응2']].filter(Boolean);
+    const meta = `<div class="cmeta">${mine && !m.pending && m['삭제']!=='Y' && m.t>otR?'<i>1</i>':''}${sameNext?'':`<span>${m.pending?(m.fail?'<b class="fail" onclick="chRetry(\''+m.ID+'\')">⚠️ 다시 보내기</b>':'보내는 중'):chTime(m.t)}</span>`}</div>`;
+    h += `<div class="qm ${mine?'me':'ot'} ${samePrev?'cont':''}" data-id="${m.ID}">
+      ${!mine && !samePrev?`<div class="cav">${esc(nm(chOt()).slice(-2))}</div>`:''}
+      <div class="cbox">${!mine && !samePrev?`<div class="cname">${esc(nm(chOt()))}</div>`:''}
+        <div class="crow">${mine?meta:''}<div class="cbody">${chBody(m)}${rs.length?`<div class="creact">${rs.map(esc).join('')}</div>`:''}</div>${mine?'':meta}</div></div></div>`;
+  });
+  box.innerHTML = h;
+  box.querySelectorAll('img.chimg:not([src])').forEach(chImg);
+  if(near) box.scrollTop = box.scrollHeight;
+  $('#chS').innerHTML = seenLabel();
+}
+async function chImg(el){
+  const f = el.dataset.cf; if(!f) return;
+  try{ let u = await IDB.get('cf:'+f); if(!u){ u = await api('chatFile', key(), f); IDB.set('cf:'+f, u); } el.src = u; el.onload = ()=>{ const b = $('#chL'); if(b && b.scrollHeight - b.scrollTop - b.clientHeight < 400) b.scrollTop = b.scrollHeight; }; }catch(e){ el.alt = '⚠️'; }
+}
+async function chOlder(){
+  const L = chList().filter(m=>!m.pending); if(!L.length) return;
+  const box = $('#chL'), h0 = box.scrollHeight;
+  try{ const old = await call('chatHistory', L[0].t, 100); if(old.length < 100) CH.older = false; old.forEach(m=>{ if(!CH.msgs[m.ID]) CH.msgs[m.ID] = m; }); chRender(); box.scrollTop = box.scrollHeight - h0; }
+  catch(e){ toast('⚠️ ' + (e.message||e)); }
+}
+/* 보내기 */
+async function chSend(m, tmp){
+  const id = 'tmp' + Date.now() + Math.random().toString(36).slice(2,6);
+  const loc = Object.assign({ID:id, '작성자':chMe(), '종류':m.kind, '내용':m.text||'', t:Date.now(), pending:true}, tmp||{});
+  CH.msgs[id] = loc; chRender(true);
+  try{
+    if(m.prep) Object.assign(m, await m.prep());
+    const res = await api('chatSend', key(), {kind:m.kind, text:m.text, fid:m.fid, thumb:m.thumb, mime:m.mime, sec:m.sec}, CH.since);
+    delete CH.msgs[id]; chMerge(res); chRender(true);
+  }catch(e){ loc.fail = true; loc.retry = m; chRender(); toast('⚠️ 못 보냈어요: ' + (e.message||e)); }
+}
+function chRetry(id){ const m = CH.msgs[id]; if(!m || !m.retry) return; delete CH.msgs[id]; chSend(m.retry, {blobUrl:m.blobUrl}); }
+function chSendText(){
+  const el = $('#chT'), t = el.value.trim(); if(!t) return;
+  el.value = ''; chGrow(el); chSend({kind:'text', text:t}); el.focus();
+}
+function chSendSticker(v){ chPanel(''); chSend({kind:'sticker', text:v}); }
+function chGrow(el){ el.style.height = 'auto'; el.style.height = Math.min(110, el.scrollHeight) + 'px'; $('#chSend').classList.toggle('on', !!el.value.trim()); }
+async function upOne(blob, name, mime){
+  try{ const [u] = await api('startUploads', key(), [{name, mime}], location.origin); if(u) return await putDrive(u, blob); }catch(e){}
+  return await api('uploadBlob', key(), await blobToDataURL(blob), name);
+}
+function chPickPhoto(){ chPanel(''); const fi = $('#chFi'); fi.value = ''; fi.onchange = ()=>{ [...fi.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)).slice(0,10).forEach(chSendPhoto); }; fi.click(); }
+function chSendPhoto(file){
+  const url = URL.createObjectURL(file);
+  chSend({kind:'photo', prep: async ()=>{
+    const im = await makeImages(file), st = `${ymd(today())}_${Date.now()}`;
+    const [fid, thumb] = await Promise.all([upOne(im.full, `chat_${st}.jpg`, 'image/jpeg'), upOne(im.th, `chat_${st}_thumb.jpg`, 'image/jpeg')]);
+    blobToDataURL(im.th).then(u=>IDB.set('cf:'+thumb, u)); blobToDataURL(im.full).then(u=>IDB.set('cf:'+fid, u));
+    return {fid, thumb};
+  }}, {blobUrl:url});
+}
+function chSendVoiceFile(f, sec){
+  const ext = (f.name.split('.').pop()||'').toLowerCase();
+  const mime = /^audio\//.test(f.type) ? f.type.split(';')[0] : (AUDIO_EXT[ext] || 'audio/mp4');
+  chSend({kind:'voice', mime, sec, prep: async ()=>{
+    const s0 = sec || Math.round(await audioDur(URL.createObjectURL(f))) || 0;
+    const fid = await upOne(new Blob([f], {type:mime}), `chat_voice_${Date.now()}.${AUDIO_EXT[ext]?ext:(mime.split('/')[1]||'m4a').replace('mpeg','mp3')}`, mime);
+    blobToDataURL(new Blob([f], {type:mime})).then(u=>IDB.set('cf:'+fid, u));
+    return {fid, sec:s0};
+  }}, {'길이':sec||''});
+}
+function chPickVoice(cap){ chPanel(''); const fi = cap ? $('#chVi') : $('#chVi2'); fi.value=''; fi.onchange = ()=>{ const f = fi.files[0]; if(f) chSendVoiceFile(f, 0); }; fi.click(); }
+async function chVoice(fid, mime, btn){
+  if(!fid) return;
+  if(curBtn === btn){ stopVoice(); return; }
+  stopVoice(); curBtn = btn; btn.classList.add('on'); btn.querySelector('.vi').textContent = '⏳';
+  try{ let u = await IDB.get('cf:'+fid); if(!u){ u = await api('chatFile', key(), fid); IDB.set('cf:'+fid, u); }
+    if(curBtn !== btn) return; const a = new Audio(u); curAudio = a; a.onended = ()=>{ if(curAudio===a) stopVoice(); }; await a.play(); btn.querySelector('.vi').textContent = '⏸'; }
+  catch(e){ if(curBtn===btn) stopVoice(); toast('⚠️ 재생할 수 없어요'); }
+}
+/* 바로 녹음 (빠른 앱) */
+async function chRecStart(){
+  chPanel(''); if(CH.rec) return;
+  let stream; try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }catch(e){ return toast('🎙️ 마이크 권한을 허용해 주세요'); }
+  const mt = ['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+  const mr = new MediaRecorder(stream, mt?{mimeType:mt}:{}), chunks = [], at = Date.now();
+  mr.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = ()=>{ stream.getTracks().forEach(t=>t.stop()); const r = CH.rec; CH.rec = null; clearInterval(r.t); $('#chRec').hidden = true; $('#chBar').hidden = false;
+    if(r.cancel) return; const type = (mr.mimeType||mt||'audio/webm').split(';')[0], b = new Blob(chunks, {type}); if(!b.size) return;
+    chSendVoiceFile(new File([b], 'rec.' + (type.includes('mp4')?'m4a':'webm'), {type}), Math.round((Date.now()-at)/1000)); };
+  CH.rec = {mr, cancel:false, t:setInterval(()=>{ const s = (Date.now()-at)/1000; $('#chRecT').textContent = mmss(s); if(s > 300) chRecStop(); }, 250)};
+  mr.start(1000); $('#chBar').hidden = true; $('#chRec').hidden = false; $('#chRecT').textContent = '0:00';
+}
+function chRecStop(){ if(CH.rec && CH.rec.mr.state!=='inactive') CH.rec.mr.stop(); }
+function chRecCancel(){ if(CH.rec){ CH.rec.cancel = true; chRecStop(); } }
+/* 패널: 스티커 · ＋ */
+function chPanel(p){
+  CH.panel = CH.panel === p ? '' : p; const el = $('#chP'); if(!el) return;
+  if(!CH.panel){ el.hidden = true; return; }
+  el.hidden = false;
+  if(CH.panel === 'plus') el.innerHTML = `<div class="chplus">
+      <button onclick="chPickPhoto()"><span>🖼️</span>사진</button>
+      ${CAN_REC?`<button onclick="chRecStart()"><span>🎙️</span>바로 녹음</button>`:''}
+      <button onclick="chPickVoice(true)"><span>📼</span>${CAN_REC?'녹음 앱':'음성 녹음'}</button>
+      <button onclick="chPickVoice(false)"><span>📁</span>음성 파일</button></div>
+      ${IS_GAS?'<div class="muted" style="font-size:11px;padding:0 12px 8px">⚡ 빠른 앱에서는 앱 안에서 바로 녹음돼요</div>':''}`;
+  else chStkTab(CH.stab || 'ani');
+  setTimeout(()=>{ const b = $('#chL'); b.scrollTop = b.scrollHeight; }, 30);
+}
+function chStkTab(t){
+  CH.stab = t;
+  const tabs = [['ani','🎞️ 움직이는'],['art','🍶 그림'],['emo','😊 이모지']];
+  let g = '';
+  if(t==='ani') g = Object.keys(ANI).map(k=>`<button class="sa" onclick="chSendSticker('a:${k}')">${aniHtml(k)}</button>`).join('');
+  else if(t==='art') g = Object.keys(STK_ART).filter(k=>k[0]==='@').map(k=>`<button class="sg" onclick="chSendSticker('${k}')"><img src="${STK_ART[k].src}"><small>${STK_ART[k].n}</small></button>`).join('');
+  else g = CH_EMO.map(e=>`<button class="se" onclick="chSendSticker('${e}')">${e}</button>`).join('');
+  $('#chP').innerHTML = `<div class="chst">${tabs.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="chStkTab('${k}')">${n}</button>`).join('')}</div><div class="chsg g-${t}">${g}</div>`;
+}
+/* 길게 누르기: 반응 · 복사 · 삭제 */
+let chPress = null;
+function chMenu(id){
+  const m = CH.msgs[id]; if(!m || m.pending || m['삭제']==='Y') return;
+  if(!$('#modal').hidden || Date.now() - (CH.menuAt||0) < 800) return; CH.menuAt = Date.now();
+  const mine = m['작성자']===chMe(), my = m['반응'+chMe()];
+  openModal(`<div class="chrx">${CH_REACT.map(e=>`<button class="${my===e?'on':''}" onclick="closeModal();chReact('${id}','${e}')">${e}</button>`).join('')}</div>
+    <div class="acts" style="margin-top:12px">${m['종류']==='text'?`<button class="btn gray" onclick="closeModal();chCopy('${id}')">📋 복사</button>`:''}
+    ${mine?`<button class="btn red" onclick="closeModal();chDel('${id}')">🗑️ 삭제</button>`:''}<button class="btn gray" onclick="closeModal()">닫기</button></div>`);
+}
+async function chReact(id, e){ try{ chMerge(await api('chatReact', key(), id, e, CH.since)); chRender(); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
+async function chDel(id){ if(!confirm('이 메시지를 삭제할까요?')) return; try{ chMerge(await api('chatDelete', key(), id, CH.since)); chRender(); }catch(x){ toast('⚠️ ' + (x.message||x)); } }
+function chCopy(id){ const t = CH.msgs[id]['내용']; try{ navigator.clipboard.writeText(t).then(()=>toast('복사했어요')); }catch(e){ toast('복사가 안 돼요'); } }
+function chPhoto(id){
+  const m = CH.msgs[id]; if(!m || m.pending) return;
+  openModal(`<div style="text-align:center"><img id="chFull" style="max-width:100%;max-height:70vh;border-radius:12px" src="${m.blobUrl||''}">
+    <div class="acts"><button class="btn gray" onclick="closeModal()">닫기</button><button class="btn" onclick="chSave('${m['파일ID']}')">💾 저장</button></div></div>`);
+  (async()=>{ try{ let u = await IDB.get('cf:'+m['파일ID']); if(!u){ const th = await IDB.get('cf:'+m['썸네일ID']); if(th && $('#chFull')) $('#chFull').src = th; u = await api('chatFile', key(), m['파일ID']); IDB.set('cf:'+m['파일ID'], u); } if($('#chFull')) $('#chFull').src = u; }catch(e){} })();
+}
+async function chSave(fid){ try{ let u = await IDB.get('cf:'+fid); if(!u) u = await api('chatFile', key(), fid); const a = document.createElement('a'); a.href = u; a.download = `chat_${fid.slice(0,6)}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('⚠️ 저장 실패'); } }
+function chBind(){
+  const box = $('#chL');
+  const start = e=>{ if(e.type==='mousedown' && e.button!==0) return; const c = e.target.closest('.qm'); if(!c || e.target.closest('button,a,.ani')) return; chPress = setTimeout(()=>{ chPress = null; if(navigator.vibrate) navigator.vibrate(15); chMenu(c.dataset.id); }, 450); };
+  const end = ()=>{ if(chPress){ clearTimeout(chPress); chPress = null; } };
+  box.addEventListener('touchstart', start, {passive:true}); box.addEventListener('touchend', end); box.addEventListener('touchmove', end, {passive:true});
+  box.addEventListener('mousedown', start); box.addEventListener('mouseup', end); box.addEventListener('contextmenu', e=>{ const c = e.target.closest('.qm'); if(c){ e.preventDefault(); end(); chMenu(c.dataset.id); } });
+  box.addEventListener('scroll', ()=>{ if(box.scrollTop < 40 && CH.older && !CH.loadingOld && chList().length >= 100){ CH.loadingOld = true; chOlder().finally(()=>CH.loadingOld = false); } });
+}
+
 /* ── 날짜를 잘못 올렸을 때: 기록·사진·다녀온 곳을 다른 날로 옮기기 ── */
 function moveDayForm(ds){
   const r = dayOf(ds)||{}, ps = photosOn(ds).filter(p=>!p.local), pls = placesOn(ds);
