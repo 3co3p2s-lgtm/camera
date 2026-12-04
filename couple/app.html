@@ -224,7 +224,11 @@ body.noscroll{overflow:hidden}
 .chst button{border:0;background:none;padding:5px 10px;border-radius:14px;font-size:13px;color:var(--sub)}
 .chst button.on{background:var(--accl);color:var(--acc);font-weight:700}
 .chsg{display:grid;gap:4px;padding:6px 8px 12px}
-.chsg.g-ani{grid-template-columns:repeat(4,1fr)}.chsg.g-art{grid-template-columns:repeat(5,1fr)}.chsg.g-emo{grid-template-columns:repeat(8,1fr)}
+.chsg.g-ani,.chsg.g-us,.chsg.g-adult{grid-template-columns:repeat(4,1fr)}
+.chsg .sc img{width:100%;max-width:84px;aspect-ratio:1;display:block;margin:0 auto}
+.stkm img.csa{width:130px;height:130px}
+.csa.a-beat{animation:aBeat 1s 2}.csa.a-sway{animation:aSway 1s 2}.csa.a-pop{animation:aPop .7s 1}.csa.a-float{animation:aFloat 1.4s 2}
+.csa.a-bounce{animation:aBounce 1s 2}.csa.a-shake{animation:aShake .8s 2}.chsg.g-art{grid-template-columns:repeat(5,1fr)}.chsg.g-emo{grid-template-columns:repeat(8,1fr)}
 .chsg button{border:0;background:none;padding:4px 0;border-radius:10px}
 .chsg button:active{background:var(--accl)}
 .chsg .sg img{width:48px;height:48px;display:block;margin:0 auto}.chsg .sg small{font-size:10px;color:var(--sub)}
@@ -500,7 +504,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.7.1';
+const FRONT_VER = 'v3.8.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1114,6 +1118,98 @@ async function markSeen(){
 }
 setInterval(()=>{ const el = $('#hSeen'); if(el && S.d) el.innerHTML = seenLabel(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && S.d && S.me) markSeen(); });
+/* 곰돌이(상규)·토끼(윤정) 커플 스티커 — 직접 그린 그림. 값은 'c:이름' */
+const CSTK = (()=>{
+  const K = '#4a3428', W = 2.6;
+  const o = `stroke="${K}" stroke-width="${W}" stroke-linejoin="round" stroke-linecap="round"`;
+  const heart = (x, y, s, c='#ff5c8d') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 4C-2-2-10-2-10 4c0 5 10 11 10 11s10-6 10-11c0-6-8-6-10 0z" fill="${c}" stroke="${K}" stroke-width="${1.6/s}" stroke-linejoin="round"/>`;
+  const spark = (x, y, s=1, c='#ffd34d') => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2z" fill="${c}"/>`;
+  const eyes = (t, x, y, g) => {
+    const L = x - g, R = x + g;
+    if(t === 'happy') return `<path d="M${L-3} ${y+1}q3-4 6 0M${R-3} ${y+1}q3-4 6 0" fill="none" ${o}/>`;
+    if(t === 'heart') return heart(L, y-3, .42, '#ff3f6c') + heart(R, y-3, .42, '#ff3f6c');
+    if(t === 'wink') return `<circle cx="${L}" cy="${y}" r="2.6" fill="${K}"/><path d="M${R-3} ${y+1}q3-4 6 0" fill="none" ${o}/>`;
+    if(t === 'close') return `<path d="M${L-3} ${y}h6M${R-3} ${y}h6" ${o}/>`;
+    if(t === 'cry') return `<circle cx="${L}" cy="${y}" r="2.6" fill="${K}"/><circle cx="${R}" cy="${y}" r="2.6" fill="${K}"/><path d="M${L-1} ${y+4}q-2 6 1 8q3-2 1-8z M${R+1} ${y+4}q-2 6 1 8q3-2 1-8z" fill="#7cc8ff" stroke="#3d8fd6" stroke-width="1"/>`;
+    if(t === 'star') return spark(L, y, .55, '#fff') .replace('fill="#fff"', `fill="#ffd34d" stroke="${K}" stroke-width="1.8"`) + spark(R, y, .55).replace('fill="#ffd34d"', `fill="#ffd34d" stroke="${K}" stroke-width="1.8"`);
+    if(t === 'line') return `<path d="M${L-3} ${y-1}l6 2M${R+3} ${y-1}l-6 2" ${o}/>`;
+    return `<circle cx="${L}" cy="${y}" r="2.8" fill="${K}"/><circle cx="${R}" cy="${y}" r="2.8" fill="${K}"/><circle cx="${L+1}" cy="${y-1}" r=".9" fill="#fff"/><circle cx="${R+1}" cy="${y-1}" r=".9" fill="#fff"/>`;
+  };
+  const mouth = (t, x, y) => {
+    if(t === 'open') return `<path d="M${x-4} ${y}q4 7 8 0z" fill="#ff7a8a" ${o}/>`;
+    if(t === 'kiss') return `<path d="M${x-1} ${y-3}q4 1.5 0 3q4 1.5 0 3" fill="none" ${o}/>`;
+    if(t === 'w') return `<path d="M${x-4} ${y}q2 3 4 0q2 3 4 0" fill="none" ${o}/>`;
+    if(t === 'flat') return `<path d="M${x-3} ${y+1}h6" ${o}/>`;
+    if(t === 'sad') return `<path d="M${x-3} ${y+2}q3-3 6 0" fill="none" ${o}/>`;
+    return `<path d="M${x-3} ${y}q3 3 6 0" fill="none" ${o}/>`;
+  };
+  const blush = (x, y, g, on) => on === false ? '' : `<ellipse cx="${x-g-5}" cy="${y+5}" rx="4" ry="2.4" fill="#ff9db4" opacity=".8"/><ellipse cx="${x+g+5}" cy="${y+5}" rx="4" ry="2.4" fill="#ff9db4" opacity=".8"/>`;
+  // 곰돌이 (상규)
+  const bear = (x, y, s=1, f={}) => `<g transform="translate(${x} ${y}) scale(${s})">
+    ${f.body === false ? '' : `<ellipse cx="0" cy="30" rx="17" ry="14" fill="#c8946a" ${o}/>`}
+    <circle cx="-19" cy="-19" r="8.5" fill="#c8946a" ${o}/><circle cx="19" cy="-19" r="8.5" fill="#c8946a" ${o}/>
+    <circle cx="-19" cy="-19" r="4" fill="#f2c9a8"/><circle cx="19" cy="-19" r="4" fill="#f2c9a8"/>
+    <circle cx="0" cy="0" r="25" fill="#c8946a" ${o}/>
+    <ellipse cx="0" cy="8" rx="10" ry="7.5" fill="#f3dcc6"/><ellipse cx="0" cy="4.5" rx="3.2" ry="2.3" fill="${K}"/>
+    ${eyes(f.eye||'dot', 0, -4, 9)}${mouth(f.mouth||'smile', 0, 9)}${blush(0, -4, 9, f.blush)}</g>`;
+  // 토끼 (윤정)
+  const bunny = (x, y, s=1, f={}) => `<g transform="translate(${x} ${y}) scale(${s})">
+    ${f.body === false ? '' : `<ellipse cx="0" cy="30" rx="16" ry="14" fill="#fff6f8" ${o}/>`}
+    <g transform="rotate(${f.earL ?? -10} -9 -18)"><ellipse cx="-9" cy="-34" rx="6.5" ry="16" fill="#fff6f8" ${o}/><ellipse cx="-9" cy="-33" rx="3" ry="10" fill="#ffc0d4"/></g>
+    <g transform="rotate(${f.earR ?? 12} 9 -18)"><ellipse cx="9" cy="-34" rx="6.5" ry="16" fill="#fff6f8" ${o}/><ellipse cx="9" cy="-33" rx="3" ry="10" fill="#ffc0d4"/></g>
+    <circle cx="0" cy="0" r="24" fill="#fff6f8" ${o}/>
+    ${f.bow ? `<path d="M10-21l8-6v12zM10-21l-8-6v12z" fill="#ff7aa2" ${o}/><circle cx="10" cy="-21" r="2.5" fill="#ff7aa2" ${o}/>` : ''}
+    ${eyes(f.eye||'dot', 0, -3, 8.5)}<path d="M-2 5h4l-2 2z" fill="#ff8fa3"/>${mouth(f.mouth||'smile', 0, 10)}${blush(0, -3, 8.5, f.blush)}</g>`;
+  const txt = (t, x, y, sz=17, c='#ff4f86', rot=0) => {
+    const w = [...t].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 1 : ch === ' ' ? .32 : /[♥…🔥]/.test(ch) ? 1 : .62), 0) * sz;
+    const bg = /\s/.test(t) ? `<rect x="${x - w/2 - 5}" y="${y - sz*.95}" width="${w + 10}" height="${sz*1.25}" rx="${sz*.6}" fill="#fff" opacity=".92"/>` : '';
+    return bg + `<text x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})" font-size="${sz}" font-weight="900" fill="${c}" text-anchor="middle" font-family="sans-serif" stroke="#fff" stroke-width="5" paint-order="stroke">${t}</text>`;
+  };
+  const blanket = (y=78) => `<path d="M8 ${y}q52-14 104 0v34q-52 8-104 0z" fill="#ff9db4" ${o}/><path d="M18 ${y+10}q42-9 84 0" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>`;
+  const pillow = `<rect x="14" y="44" width="92" height="22" rx="10" fill="#fff" ${o}/>`;
+  const H = (...a) => a.join('');
+  const d = {
+    // ── 일상 ──
+    love:   ['사랑해', 'beat', H(heart(28, 22, 1.3), heart(94, 30, .9), bear(44, 66, .9, {eye:'happy', mouth:'open'}), bunny(80, 70, .85, {eye:'heart', bow:1}), txt('사랑해♥', 60, 114, 19))],
+    miss:   ['보고싶어', 'sway', H(bunny(60, 62, 1.05, {eye:'cry', mouth:'sad', bow:1, earL:-30, earR:30}), heart(98, 30, .7, '#c9a6ff'), txt('보고싶어…', 60, 114, 18, '#7a6cff'))],
+    kiss:   ['쪽', 'pop', H(bear(40, 62, .9, {eye:'close', mouth:'kiss'}), bunny(80, 64, .88, {eye:'close', mouth:'kiss', bow:1}), heart(60, 26, 1.1), txt('쪽♥', 60, 112, 20))],
+    hug:    ['꼭 안아줘', 'beat', H(bear(48, 62, .95, {eye:'happy'}), bunny(74, 64, .9, {eye:'happy', bow:1}), `<path d="M30 80q30 22 62 0" fill="none" stroke="#c8946a" stroke-width="9" stroke-linecap="round"/><path d="M30 80q30 22 62 0" fill="none" ${o}/>`, txt('꼭 안아줘', 60, 116, 17, '#ff7a3d'))],
+    home:   ['집 도착!', 'bounce', H(`<path d="M18 54l30-24 30 24v40H18z" fill="#ffe39a" ${o}/><rect x="40" y="70" width="16" height="24" fill="#c8946a" ${o}/>`, bear(88, 66, .75, {eye:'happy', mouth:'open'}), txt('집 도착!', 60, 114, 19, '#2e8bd6'))],
+    ready:  ['준비 중', 'sway', H(bunny(56, 56, .95, {eye:'line', mouth:'flat', bow:1}), `<rect x="84" y="34" width="22" height="30" rx="4" fill="#cfe9ff" ${o}/><path d="M95 64v8" ${o}/>`, spark(90, 26, .8), txt('준비 중…', 60, 114, 18, '#8a6be0'))],
+    fight:  ['화이팅!', 'bounce', H(bear(56, 64, 1, {eye:'star', mouth:'open'}), `<circle cx="92" cy="58" r="9" fill="#c8946a" ${o}/>`, spark(22, 30), spark(100, 26, .8), txt('화이팅!', 60, 114, 20, '#e8504a'))],
+    cute:   ['귀여워!!', 'shake', H(bunny(60, 62, 1, {eye:'heart', mouth:'open', bow:1}), heart(18, 34, .7), heart(102, 40, .6), txt('귀여워!!', 60, 114, 19))],
+    pretty: ['예뻐', 'float', H(bunny(60, 64, 1, {eye:'happy', bow:1}), spark(20, 28, 1.1), spark(100, 34, .9), spark(98, 84, .6, '#ff9db4'), txt('예쁘다♥', 60, 114, 18, '#ff6fa0'))],
+    yay:    ['신난다', 'bounce', H(bear(60, 64, 1, {eye:'happy', mouth:'open'}), `<path d="M20 54l10-12M100 54l-10-12" ${o}/>`, `<path d="M14 30q4-6 8 0M100 26q4-6 8 0" fill="none" stroke="#ff9f1a" stroke-width="3" stroke-linecap="round"/>`, txt('신난다~!', 60, 114, 19, '#f2a20c'))],
+    shine:  ['눈부셔', 'sway', H(`<circle cx="98" cy="22" r="16" fill="#fff3a0"/><circle cx="98" cy="22" r="9" fill="#ffd34d"/>`, bear(54, 66, 1, {eye:'line', mouth:'w'}), `<path d="M30 52h22" stroke="#c8946a" stroke-width="7" stroke-linecap="round"/>`, txt('눈부셔', 60, 114, 18, '#e0781e'))],
+    comein: ['어서 와', 'pop', H(bunny(56, 58, 1, {eye:'wink', mouth:'open', bow:1}), `<path d="M80 50q14-8 22 4" fill="none" stroke="#fff6f8" stroke-width="8" stroke-linecap="round"/><path d="M80 50q14-8 22 4" fill="none" ${o}/>`, txt('어서 와~', 60, 114, 18))],
+    night:  ['잘자', 'float', H(`<path d="M92 14a14 14 0 1 0 10 24a11 11 0 1 1-10-24z" fill="#ffe36b" ${o}/>`, pillow, bear(40, 60, .7, {eye:'close', body:false}), bunny(80, 62, .68, {eye:'close', body:false, bow:1}), blanket(74), txt('잘자 zZ', 60, 116, 17, '#5b6cd6'))],
+    hungry: ['배고파', 'shake', H(bear(56, 62, 1, {eye:'cry', mouth:'open'}), `<path d="M86 60h24l-4 22H90z" fill="#fff" ${o}/><path d="M90 60q10-12 16 0" fill="#fff" ${o}/>`, txt('배고파ㅠ', 60, 114, 18, '#e0781e'))],
+    sorry:  ['미안해', 'shake', H(bear(60, 64, 1, {eye:'cry', mouth:'sad'}), `<path d="M88 30q4 8 0 10q-4-2 0-10z" fill="#7cc8ff" stroke="#3d8fd6" stroke-width="1.2"/>`, txt('미안해…', 60, 114, 18, '#5a8fd6'))],
+    thanks: ['고마워', 'bounce', H(bunny(60, 64, 1, {eye:'happy', mouth:'open', bow:1}), heart(98, 36, .8), heart(22, 44, .6), txt('고마워♥', 60, 114, 18, '#2fa36b'))],
+    // ── 19금 (장난스럽게) ──
+    tonight:['오늘 밤 어때?', 'sway', H(`<path d="M96 12a12 12 0 1 0 8 20a9 9 0 1 1-8-20z" fill="#ffe36b" ${o}/>`, bear(56, 64, 1, {eye:'wink', mouth:'w'}), heart(92, 62, .8, '#e2262a'), txt('오늘 밤 어때?', 60, 114, 15, '#c0185f'))],
+    lightoff:['불 끌까?', 'pop', H(`<rect x="0" y="0" width="120" height="120" rx="18" fill="#2b2140"/>`, `<circle cx="98" cy="22" r="10" fill="#ffe36b" opacity=".35"/>`, bunny(48, 66, .9, {eye:'wink', mouth:'smile', bow:1}), `<rect x="82" y="44" width="16" height="24" rx="3" fill="#fff" ${o}/><rect x="86" y="50" width="8" height="8" rx="2" fill="#bbb"/>`, txt('불 끌까?', 60, 114, 18, '#ffd34d'))],
+    shower: ['씻고 와♥', 'sway', H(`<path d="M30 14h34" ${o}/><circle cx="68" cy="16" r="8" fill="#cfe9ff" ${o}/>`, `<path d="M62 30v6M68 30v8M74 30v6" stroke="#7cc8ff" stroke-width="3" stroke-linecap="round"/>`, bear(58, 70, .95, {eye:'happy', mouth:'smile'}), `<ellipse cx="58" cy="96" rx="22" ry="7" fill="#fff" ${o}/>`, txt('씻고 와♥', 60, 116, 17, '#3d8fd6'))],
+    bed:    ['침대로 와', 'beat', H(`<rect x="10" y="60" width="100" height="34" rx="8" fill="#ff9db4" ${o}/><rect x="8" y="42" width="10" height="56" rx="4" fill="#c98a5a" ${o}/>`, bunny(56, 56, .8, {eye:'wink', bow:1, body:false}), `<path d="M80 52q8-8 16 0" fill="none" stroke="#fff6f8" stroke-width="7" stroke-linecap="round"/><path d="M80 52q8-8 16 0" fill="none" ${o}/>`, heart(98, 26, .8, '#e2262a'), txt('침대로 와', 60, 116, 17, '#c0185f'))],
+    hotnight:['뜨거운 밤', 'shake', H(`<path d="M60 10c10 14-6 18 4 30 4-6 10-4 10 6 0 12-10 18-20 18s-20-6-20-18c0-14 18-16 26-36z" fill="#ff6b3d" ${o}/>`, bear(38, 76, .7, {eye:'heart', mouth:'open', body:false}), bunny(82, 78, .68, {eye:'heart', mouth:'open', body:false, bow:1}), txt('뜨거운 밤🔥', 60, 116, 15, '#e2262a'))],
+    oncemore:['한 번 더?', 'pop', H(bunny(56, 64, 1, {eye:'wink', mouth:'open', bow:1}), `<text x="96" y="58" font-size="34" font-weight="900" fill="#e2262a" text-anchor="middle" font-family="sans-serif" stroke="#fff" stroke-width="4" paint-order="stroke">+1</text>`, txt('한 번 더?', 60, 114, 18, '#c0185f'))],
+    blanket:['이불 속 꽁냥', 'float', H(pillow, bear(42, 62, .72, {eye:'heart', body:false}), bunny(78, 64, .7, {eye:'heart', body:false, bow:1}), blanket(70), heart(60, 30, .9, '#e2262a'), heart(30, 22, .5), heart(92, 18, .5), txt('꽁냥꽁냥', 60, 116, 17, '#c0185f'))],
+    shy:    ['부끄부끄', 'sway', H(bunny(60, 64, 1, {eye:'close', mouth:'w', bow:1}), `<path d="M38 66l10-6M82 66l-10-6" stroke="#fff6f8" stroke-width="8" stroke-linecap="round"/><path d="M38 66l10-6M82 66l-10-6" ${o}/>`, `<path d="M30 44h8M84 44h8M32 52h6M84 52h6" stroke="#ff7aa2" stroke-width="3" stroke-linecap="round"/>`, txt('부끄부끄', 60, 114, 18, '#ff6fa0'))],
+    best:   ['어젯밤 최고♥', 'beat', H(bear(44, 64, .9, {eye:'happy', mouth:'open'}), bunny(80, 66, .86, {eye:'happy', mouth:'open', bow:1}), `<path d="M14 28l6 6 12-14" fill="none" stroke="#2fa36b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`, heart(100, 24, .8, '#e2262a'), txt('어젯밤 최고♥', 60, 114, 15, '#c0185f'))],
+    sexy:   ['섹시해', 'pop', H(bunny(60, 66, 1, {eye:'heart', mouth:'kiss', bow:1}), `<path d="M24 30q6-8 12 0q-6 6-12 0z M86 26q6-8 12 0q-6 6-12 0z" fill="#e2262a" ${o}/>`, txt('섹시해♥', 60, 114, 19, '#e2262a'))],
+    adult:  ['19금', 'pop', H(`<circle cx="60" cy="54" r="38" fill="#fff" stroke="#e2262a" stroke-width="6"/>`, `<text x="60" y="68" font-size="40" font-weight="900" fill="#e2262a" text-anchor="middle" font-family="sans-serif">19</text>`, bear(24, 92, .45, {eye:'wink', body:false}), bunny(96, 94, .45, {eye:'wink', body:false}), txt('어른만♥', 60, 116, 16, '#c0185f'))]
+  };
+  const out = {}, order = {daily:[], adult:[]};
+  const adult = ['tonight','lightoff','shower','bed','hotnight','oncemore','blanket','shy','best','sexy','adult'];
+  Object.entries(d).forEach(([k, [n, anim, body]]) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${body}</svg>`;
+    out['c:' + k] = {n, anim, src:'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/\s+/g, ' '))};
+    (adult.includes(k) ? order.adult : order.daily).push('c:' + k);
+  });
+  out._order = order;
+  return out;
+})();
+
 /* ═════════ 💬 채팅 ═════════ */
 const ANI = {
   love:['💗','사랑해','#ff4f86','beat'], miss:['🥺','보고싶어','#7a6cff','sway'], kiss:['💋','쪽♥','#ff3f6c','pop'], hug:['🤗','안아줘','#ff8a3d','beat'],
@@ -1217,7 +1313,7 @@ function chStatus(){
 function chPreview(m){
   if(m['삭제']==='Y') return '삭제된 메시지';
   if(m['종류']==='photo') return '📷 사진'; if(m['종류']==='voice') return '🎙️ 음성';
-  if(m['종류']==='sticker') return ANI[(m['내용']||'').slice(2)] ? '🎞️ ' + ANI[m['내용'].slice(2)][1] : (STK_ART[m['내용']] ? '스티커 ' + STK_ART[m['내용']].n : m['내용']);
+  if(m['종류']==='sticker') return CSTK[m['내용']] ? '🐻 ' + CSTK[m['내용']].n : ANI[(m['내용']||'').slice(2)] ? '🎞️ ' + ANI[m['내용'].slice(2)][1] : (STK_ART[m['내용']] ? '스티커 ' + STK_ART[m['내용']].n : m['내용']);
   return String(m['내용']).slice(0, 40);
 }
 /* 열기 · 닫기 */
@@ -1243,6 +1339,7 @@ function chBody(m){
   const k = m['종류'], c = m['내용']||'';
   if(k==='sticker'){
     if(c.startsWith('a:')) return `<div class="stkm">${aniHtml(c.slice(2))}</div>`;
+    if(CSTK[c]) return `<div class="stkm"><img class="cimg csa a-${CSTK[c].anim}" src="${CSTK[c].src}" alt="${esc(CSTK[c].n)}" onclick="this.style.animation='none';void this.offsetWidth;this.style.animation=''"></div>`;
     if(STK_ART[c]) return `<div class="stkm"><img class="cimg" src="${STK_ART[c].src}" alt="${STK_ART[c].n}"></div>`;
     return `<div class="stkm emo">${esc(c)}</div>`;
   }
@@ -1368,14 +1465,15 @@ function chPanel(p){
       <button onclick="chPickVoice(true)"><span>📼</span>${CAN_REC?'녹음 앱':'음성 녹음'}</button>
       <button onclick="chPickVoice(false)"><span>📁</span>음성 파일</button></div>
       ${IS_GAS?'<div class="muted" style="font-size:11px;padding:0 12px 8px">⚡ 빠른 앱에서는 앱 안에서 바로 녹음돼요</div>':''}`;
-  else chStkTab(CH.stab || 'ani');
+  else chStkTab(CH.stab || 'us');
   setTimeout(()=>{ const b = $('#chL'); b.scrollTop = b.scrollHeight; }, 30);
 }
 function chStkTab(t){
   CH.stab = t;
-  const tabs = [['ani','🎞️ 움직이는'],['art','🍶 그림'],['emo','😊 이모지']];
+  const tabs = [['us','🐻🐰 우리'],['adult','🔞 19'],['ani','🎞️ 글자'],['art','🍶 그림'],['emo','😊']];
   let g = '';
-  if(t==='ani') g = Object.keys(ANI).map(k=>`<button class="sa" onclick="chSendSticker('a:${k}')">${aniHtml(k)}</button>`).join('');
+  if(t==='us' || t==='adult') g = CSTK._order[t==='us'?'daily':'adult'].map(k=>`<button class="sc" onclick="chSendSticker('${k}')"><img src="${CSTK[k].src}" alt="${esc(CSTK[k].n)}"></button>`).join('');
+  else if(t==='ani') g = Object.keys(ANI).map(k=>`<button class="sa" onclick="chSendSticker('a:${k}')">${aniHtml(k)}</button>`).join('');
   else if(t==='art') g = Object.keys(STK_ART).filter(k=>k[0]==='@').map(k=>`<button class="sg" onclick="chSendSticker('${k}')"><img src="${STK_ART[k].src}"><small>${STK_ART[k].n}</small></button>`).join('');
   else g = CH_EMO.map(e=>`<button class="se" onclick="chSendSticker('${e}')">${e}</button>`).join('');
   $('#chP').innerHTML = `<div class="chst">${tabs.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="chStkTab('${k}')">${n}</button>`).join('')}</div><div class="chsg g-${t}">${g}</div>`;
@@ -1461,7 +1559,7 @@ async function pushRefresh(){
 function chPush(m){
   const o = (CH.st[chOt()] && CH.st[chOt()].o) || 0;
   if(Date.now() - o < 30000) return;
-  const txt = m.kind === 'text' ? m.text : m.kind === 'sticker' ? ((m.text||'').startsWith('a:') && ANI[m.text.slice(2)] ? ANI[m.text.slice(2)][0] + ' ' + ANI[m.text.slice(2)][1] : (STK_ART[m.text] ? '스티커 ' + STK_ART[m.text].n : m.text)) : '';
+  const txt = m.kind === 'text' ? m.text : m.kind === 'sticker' && CSTK[m.text] ? '🐻🐰 ' + CSTK[m.text].n : m.kind === 'sticker' ? ((m.text||'').startsWith('a:') && ANI[m.text.slice(2)] ? ANI[m.text.slice(2)][0] + ' ' + ANI[m.text.slice(2)][1] : (STK_ART[m.text] ? '스티커 ' + STK_ART[m.text].n : m.text)) : '';
   api('pushNotify', key(), m.kind, String(txt||'').slice(0, 120)).catch(()=>{});
 }
 // 채팅방에 있는 동안 '보고 있음' 표시 (알림 중복 방지)
