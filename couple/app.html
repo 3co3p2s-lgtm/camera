@@ -202,7 +202,7 @@ body.noscroll{overflow:hidden}
 .cmeta .fail{color:#e5484d;font-weight:700;cursor:pointer}
 .creact{margin-top:-6px;align-self:flex-end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1px 6px;font-size:13px;position:relative;z-index:1}
 .qm.ot .creact{align-self:flex-start}
-.stkm img.cimg{width:110px;height:110px;display:block}
+.stkm img.cimg{width:110px;height:110px;display:block}.stkm img.cimg.big{width:150px;height:150px}
 .stkm.emo{font-size:56px;line-height:1.1}
 .bph{position:relative;border-radius:14px;overflow:hidden;background:var(--accl);min-width:120px;min-height:120px;max-width:220px}
 .bph img{display:block;max-width:220px;max-height:280px;width:100%;object-fit:cover}
@@ -505,7 +505,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.10.0';
+const FRONT_VER = 'v3.11.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1360,6 +1360,11 @@ const CSTK = (()=>{
   ['r', 'b', 'p', 'd'].forEach(st => ['m', 'f'].forEach(G => ids.forEach(id => {
     Object.defineProperty(out, `c:${st}${G}:${id}`, {enumerable:true, get(){ const [nn, anim, body] = set(st, G)[id]; const k = `_${st}${G}${id}`; return out[k] || (out[k] = {n:nn, anim, e:CHAR[st].e[G], src:mk(body, st === 'r')}); }});
   })));
+  // 💗 원본 그림 스티커 (사용자가 준 시트에서 잘라낸 이미지)
+  const OBASE = 'https://3co3p2s-lgtm.github.io/camera/couple/stk/';
+  const ORIG = [['girl','헤헤','f'],['boy','뭐해?','m'],['hug','안아줘',''],['nibble','앙!',''],['tonight','오늘 밤에','f'],['smooch','쪽',''],['dontgo','가지마',''],['throb','심쿵!','m']];
+  ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'pop', e:'💗', src:OBASE + 'o_' + k + '.webp'}; });
+  out._orig = G => ORIG.filter(x => !x[2] || x[2] === G).map(x => 'c:o:' + x[0]);
   out._styles = ['r', 'p', 'd', 'b'];
   out._char = (st, G) => ({e:CHAR[st].e[G], n:CHAR[st].n[G]});
   const catOf = id => ADULT.includes(id) ? 'adult' : FLIRT.includes(id) ? 'flirt' : 'daily';
@@ -1497,7 +1502,7 @@ function chBody(m){
   const k = m['종류'], c = m['내용']||'';
   if(k==='sticker'){
     if(c.startsWith('a:')) return `<div class="stkm">${aniHtml(c.slice(2))}</div>`;
-    if(CSTK[c]) return `<div class="stkm"><img class="cimg csa a-${CSTK[c].anim}" src="${CSTK[c].src}" alt="${esc(CSTK[c].n)}" onclick="this.style.animation='none';void this.offsetWidth;this.style.animation=''"></div>`;
+    if(CSTK[c]) return `<div class="stkm"><img class="cimg csa a-${CSTK[c].anim}${CSTK[c].src.startsWith('http')?' big':''}" src="${CSTK[c].src}" alt="${esc(CSTK[c].n)}" onclick="this.style.animation='none';void this.offsetWidth;this.style.animation=''"></div>`;
     if(STK_ART[c]) return `<div class="stkm"><img class="cimg" src="${STK_ART[c].src}" alt="${STK_ART[c].n}"></div>`;
     return `<div class="stkm emo">${esc(c)}</div>`;
   }
@@ -1628,18 +1633,19 @@ function chPanel(p){
 }
 const myG = () => { const n = nm(S.me||'1'); return /윤정/.test(n) ? 'f' : /상규/.test(n) ? 'm' : (S.me==='2' ? 'f' : 'm'); };
 function chStkTab(t){
-  if(t==='us') t = 'c' + (CH.cst || 'r');   // 예전 탭 이름 호환
+  if(t==='us') t = CH.cst ? 'c' + CH.cst : 'orig';   // 예전 탭 이름 호환
   CH.stab = t;
   const G = myG(), btn = k => `<button class="sc" onclick="chSendSticker('${k}')"><img loading="lazy" src="${CSTK[k].src}" alt="${esc(CSTK[k].n)}"></button>`;
-  const tabs = [...CSTK._styles.map(st => { const c = CSTK._char(st, G); return ['c' + st, c.e + ' ' + c.n]; }), ['flirt','💋 설렘'], ['adult','🔞 19'],['ani','🎞️ 글자'],['art','🍶 그림'],['emo','😊']];
+  const tabs = [['orig','💗 원본'], ...CSTK._styles.map(st => { const c = CSTK._char(st, G); return ['c' + st, c.e + ' ' + c.n]; }), ['flirt','💋 설렘'], ['adult','🔞 19'],['ani','🎞️ 글자'],['art','🍶 그림'],['emo','😊']];
   const cur = CH.cst || 'r', order = [cur, ...CSTK._styles.filter(x => x !== cur)];
   let g = '';
-  if(t[0]==='c' && t.length===2){ CH.cst = t[1]; g = CSTK._list(t[1], G, 'daily').map(btn).join(''); }
+  if(t==='orig'){ CH.cst = ''; g = CSTK._orig(G).map(btn).join(''); }
+  else if(t[0]==='c' && t.length===2){ CH.cst = t[1]; g = CSTK._list(t[1], G, 'daily').map(btn).join(''); }
   else if(t==='flirt' || t==='adult') g = order.map(st => `<div class="chsh">${CSTK._char(st, G).e} ${CSTK._char(st, G).n}</div>` + CSTK._list(st, G, t==='adult' ? true : 'flirt').map(btn).join('')).join('');
   else if(t==='ani') g = Object.keys(ANI).map(k=>`<button class="sa" onclick="chSendSticker('a:${k}')">${aniHtml(k)}</button>`).join('');
   else if(t==='art') g = Object.keys(STK_ART).filter(k=>k[0]==='@').map(k=>`<button class="sg" onclick="chSendSticker('${k}')"><img src="${STK_ART[k].src}"><small>${STK_ART[k].n}</small></button>`).join('');
   else g = CH_EMO.map(e=>`<button class="se" onclick="chSendSticker('${e}')">${e}</button>`).join('');
-  $('#chP').innerHTML = `<div class="chst">${tabs.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="chStkTab('${k}')">${n}</button>`).join('')}</div><div class="chsg g-${(t[0]==='c'&&t.length===2)||t==='flirt'?'us':t}">${g}</div>`;
+  $('#chP').innerHTML = `<div class="chst">${tabs.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="chStkTab('${k}')">${n}</button>`).join('')}</div><div class="chsg g-${(t[0]==='c'&&t.length===2)||t==='flirt'||t==='orig'?'us':t}">${g}</div>`;
 }
 /* 길게 누르기: 반응 · 복사 · 삭제 */
 let chPress = null;
