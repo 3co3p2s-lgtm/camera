@@ -216,6 +216,10 @@ body.noscroll{overflow:hidden}
 .chsend.on{background:var(--acc);color:var(--acct)}
 .chrec{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#ffe9ec;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .chrec b{flex:1;font-variant-numeric:tabular-nums}.chrec .btn{flex:0 0 auto;width:auto;padding:0 14px}
+.chpv{position:relative;display:flex;justify-content:center;align-items:center;padding:8px;background:rgba(255,255,255,.85);border-top:1px solid var(--line);backdrop-filter:blur(6px)}
+.chpv .pvb{border:0;background:none;padding:0;cursor:pointer}.chpv img{width:120px;height:120px;object-fit:contain;display:block}.chpv .pve{font-size:64px;line-height:1}
+.chpv .pvx{position:absolute;top:6px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:15px}
+.chsg button.sel{background:var(--accl);outline:2px solid var(--acc)}
 .chp{background:var(--card);border-top:1px solid var(--line);max-height:42vh;overflow-y:auto}
 .chplus{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 10px}
 .chplus button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--text)}
@@ -490,6 +494,7 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
   <div class="chd"><button class="chb" onclick="closeChat()">‹</button><div class="cht"><b id="chN"></b><small id="chS"></small></div><button class="chb" onclick="chDisconnect();chConnect()" title="다시 연결">↻</button></div>
   <div id="chL" class="chl"></div>
   <div id="chRec" class="chrec" hidden><span class="recdot"></span> 녹음 중 <b id="chRecT">0:00</b><button class="btn gray" onclick="chRecCancel()">취소</button><button class="btn" onclick="chRecStop()">보내기</button></div>
+  <div id="chPv" class="chpv" hidden></div>
   <div id="chBar" class="chi"><button class="chpb" onclick="chPanel('plus')">＋</button><textarea id="chT" rows="1" placeholder="메시지 입력" oninput="chGrow(this);chTyping()"></textarea><button class="chpb" onclick="chPanel('stk')">😊</button><button id="chSend" class="chsend" onclick="chSendText()">➤</button></div>
   <div id="chP" class="chp" hidden></div>
   <input type="file" id="chFi" accept="image/*" multiple hidden><input type="file" id="chVi" accept="audio/*" capture hidden><input type="file" id="chVi2" accept="audio/*,.m4a,.mp3,.amr,.3gp,.aac,.wav,.ogg,.webm" hidden>
@@ -505,7 +510,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.12.0';
+const FRONT_VER = 'v3.13.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1490,6 +1495,7 @@ async function openChat(){
   try{ history.pushState({chat:1}, ''); }catch(e){}
 }
 function closeChat(fromPop){
+  CH.pick = ''; const pv = $('#chPv'); if(pv){ pv.hidden = true; pv.innerHTML = ''; }
   CH.open = false; $('#chat').hidden = true; document.body.classList.remove('noscroll'); chPanel(''); chRecCancel(); chOnline(false);
   if(!fromPop) try{ if(history.state && history.state.chat) history.back(); }catch(e){}
   chBadge();
@@ -1566,11 +1572,29 @@ async function chSend(m, tmp){
 }
 function chRetry(id){ const m = CH.msgs[id]; if(!m || !m.retry) return; delete CH.msgs[id]; chSend(m.retry, {blobUrl:m.blobUrl}); }
 function chSendText(){
-  const el = $('#chT'), t = el.value.trim(); if(!t) return;
+  const el = $('#chT'), t = el.value.trim();
+  if(CH.pick){ chSendPick(); if(!t) return; }
+  if(!t) return;
   el.value = ''; chGrow(el); chSend({kind:'text', text:t}); el.focus();
 }
-function chSendSticker(v){ chPanel(''); chSend({kind:'sticker', text:v}); }
-function chGrow(el){ el.style.height = 'auto'; el.style.height = Math.min(110, el.scrollHeight) + 'px'; $('#chSend').classList.toggle('on', !!el.value.trim()); }
+/* 스티커: 누르면 미리보기 → 보내기(➤)나 미리보기를 누르면 전송 */
+function chSendSticker(v){
+  if(CH.pick === v) return chSendPick();          // 같은 걸 한 번 더 누르면 바로 전송
+  CH.pick = v; chPickShow();
+}
+function chPickShow(){
+  const el = $('#chPv'), v = CH.pick; if(!el) return;
+  document.querySelectorAll('.chsg button.sel').forEach(b=>b.classList.remove('sel'));
+  if(!v){ el.hidden = true; el.innerHTML = ''; chGrow($('#chT')); return; }
+  const inner = CSTK[v] ? `<img src="${CSTK[v].src}" alt="">` : v.startsWith('a:') && ANI[v.slice(2)] ? aniHtml(v.slice(2)) : STK_ART[v] ? `<img src="${STK_ART[v].src}" alt="">` : `<span class="pve">${esc(v)}</span>`;
+  el.innerHTML = `<button class="pvb" onclick="chSendPick()" title="보내기">${inner}</button><button class="pvx" onclick="chPickClear()" aria-label="취소">✕</button>`;
+  el.hidden = false;
+  document.querySelectorAll('.chsg button').forEach(b=>{ if((b.getAttribute('onclick')||'').includes(`'${v}'`)) b.classList.add('sel'); });
+  chGrow($('#chT'));
+}
+function chPickClear(){ CH.pick = ''; chPickShow(); }
+function chSendPick(){ const v = CH.pick; if(!v) return; CH.pick = ''; chPickShow(); chSend({kind:'sticker', text:v}); }
+function chGrow(el){ el.style.height = 'auto'; el.style.height = Math.min(110, el.scrollHeight) + 'px'; $('#chSend').classList.toggle('on', !!el.value.trim() || !!CH.pick); }
 async function upOne(blob, name, mime){
   try{ const [u] = await api('startUploads', key(), [{name, mime}], location.origin); if(u) return await putDrive(u, blob); }catch(e){}
   return await api('uploadBlob', key(), await blobToDataURL(blob), name);
@@ -1648,6 +1672,7 @@ function chStkTab(t){
   else if(t==='art') g = Object.keys(STK_ART).filter(k=>k[0]==='@').map(k=>`<button class="sg" onclick="chSendSticker('${k}')"><img src="${STK_ART[k].src}"><small>${STK_ART[k].n}</small></button>`).join('');
   else g = CH_EMO.map(e=>`<button class="se" onclick="chSendSticker('${e}')">${e}</button>`).join('');
   $('#chP').innerHTML = `<div class="chst">${tabs.map(([k,n])=>`<button class="${k===t?'on':''}" onclick="chStkTab('${k}')">${n}</button>`).join('')}</div><div class="chsg g-${(t[0]==='c'&&t.length===2)||t==='flirt'||t==='orig'?'us':t}">${g}</div>`;
+  if(CH.pick) document.querySelectorAll('.chsg button').forEach(b=>{ if((b.getAttribute('onclick')||'').includes(`'${CH.pick}'`)) b.classList.add('sel'); });
 }
 /* 길게 누르기: 반응 · 복사 · 삭제 */
 let chPress = null;
