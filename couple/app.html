@@ -512,7 +512,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.18.1';
+const FRONT_VER = 'v3.19.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1375,7 +1375,7 @@ const CSTK = (()=>{
     ['morning','좋은 아침',''],['missrun','보고 싶어!',''],['flutter','심쿵! 설레잖아',''],['pout','삐졌어! 흥',''],['chu','뽀뽀 츄~',''],['yummy','맛있는 거 먹자!',''],['cozy','단둘이 오붓하게',''],['chimaek','오늘 밤… 치맥?',''],['hugin','내 품에 쏙','']];
   const MOVE = [];   // 팔이 움직이는 애니메이션 버전 있음
   // 🎬 진짜 움직이는 스티커 (사용자가 만든 GIF)
-  const MV = [['blanket','꽁냥꽁냥'],['hi','쪽~ 안녕'],['beer','치맥 한잔?'],['smile','볼뽀뽀'],['look','꼭 안아줘']];
+  const MV = [['blanket','꽁냥꽁냥'],['hi','쪽~ 안녕'],['beer','치맥 한잔?'],['smile','볼뽀뽀'],['look','꼭 안아줘'],['yum','맛있는 거 먹자!'],['missu','보고 싶어!'],['chuu','뽀뽀 츄~']];
   MV.forEach(([k, n]) => { out['c:m:' + k] = {n, anim:'pop', e:'🎬', src:OBASE + 's_' + k + '.webp', asrc:OBASE + 'm_' + k + '.webp'}; });
   ORIG.forEach(([k, n]) => { out['c:o:' + k] = {n, anim:'pop', e:'💗', src:OBASE + 'o_' + k + '.webp', asrc:MOVE.includes(k) ? OBASE + 'a_' + k + '.webp' : ''}; });
   out._orig = G => MV.map(x => 'c:m:' + x[0]).concat(ORIG.filter(x => !x[2] || x[2] === G).map(x => 'c:o:' + x[0]));
