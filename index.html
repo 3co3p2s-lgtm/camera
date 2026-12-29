@@ -34,6 +34,8 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-sys
 #recDot{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#e53935;padding:5px 12px;border-radius:14px;font-size:14px;font-weight:700}
 #bShot.video{background:#e53935}
 #bShot.scan{background:#12a67e}
+#bScanPick{display:none}
+#app.scanMode #bScanPick{display:block}
 #app.scanMode #panel,#app.scanMode #fOver,#app.scanMode #bCompare{display:none!important}
 #bShot.rec{border-radius:22px;background:#e53935;box-shadow:inset 0 0 0 18px #0d0d0d}
 #menu{position:absolute;top:56px;right:10px;background:#1c1c1c;border-radius:14px;padding:6px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.5);min-width:190px}
@@ -86,10 +88,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .dot.none{background:#222;color:#888;font-size:11px}
 #bottom{flex:none;background:#0d0d0d;padding-bottom:6px}
 #modes{display:flex;justify-content:center;gap:22px;height:34px;align-items:center}
+#modes{position:relative}
+#modes .ver{position:absolute;right:10px;font-size:11px;color:#777}
 #modes button{background:none;border:0;color:#888;font-size:14px;font-weight:600;padding:4px 6px}
 #modes button.on{color:#ff6f91}
 #ctrl{height:96px;display:flex;align-items:center;justify-content:space-around}
-.side{width:64px;height:44px;border:0;border-radius:22px;background:rgba(255,255,255,.1);color:#fff;font-size:13px}
+.side{width:64px;white-space:nowrap;padding:0;height:44px;border:0;border-radius:22px;background:rgba(255,255,255,.1);color:#fff;font-size:13px}
 #bShot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:#ff6f91;box-shadow:inset 0 0 0 4px #0d0d0d;color:#fff;font-size:15px;font-weight:700}
 #bShot.four{background:linear-gradient(135deg,#ff6f91 50%,#ffb36b 50%)}
 #bShot:active{transform:scale(.93)}
@@ -116,6 +120,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
 #edTools button{flex:none;width:58px;height:54px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:#ddd;font-size:12px;padding:0;line-height:1.5}
 #edTools button i{display:block;font-style:normal;font-size:18px;line-height:22px}
 #edTools button.on{background:#ff6f91;color:#fff}
+#edTools #bDoc{background:#12a67e;color:#fff}
 #edTools button:disabled{opacity:.35}
 #eCrop{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 #eCrop .mybtn{flex:none}
@@ -141,6 +146,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     </div>
     <div id="menu" class="hid">
       <button id="mPalm">✋ 손바닥 셔터 <b>끔</b></button>
+      <button id="mNew">최신 버전 확인 <b class="ver"></b></button>
       <button id="mHD">HD 고화질 촬영 <b>끔</b></button>
     </div>
   </div>
@@ -156,7 +162,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="palmDot" class="hid">✋</div>
     <div id="msg" style="opacity:0"></div>
     <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bSkin">피부보호</button><button id="bFav">☆ 즐겨찾기</button></div>
-    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.8</div></div>
+    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555" class="ver"></div></div>
   </div>
   <div id="panel">
     <div id="tabs">
@@ -170,6 +176,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="pEdit" class="pane">
       <div id="edTools" class="hscroll">
         <button id="bUndo" disabled><i>↩</i>되돌리기</button>
+        <button id="bDoc"><i>📄</i>문서 스캔</button>
         <button data-e="crop"><i>✂</i>자르기</button>
         <button data-e="rot"><i>⟳</i>회전</button>
         <button data-e="straight"><i>∠</i>기울기</button>
@@ -238,9 +245,11 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
       <button data-m="four">네컷</button>
       <button data-m="video">동영상</button>
       <button data-m="scan">스캔</button>
+      <span class="ver"></span>
     </div>
     <div id="ctrl">
       <button class="side" id="bCompare">원본</button>
+      <button class="side" id="bScanPick">불러오기</button>
       <button id="bShot" aria-label="촬영"></button>
       <button class="side" id="bFlip">전환</button>
     </div>
@@ -278,7 +287,9 @@ const GEST_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_reco
 
 const SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
+const VER = '2.0';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
 const $ = id => document.getElementById(id);
+document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + VER);
 const vid = $('vid'), cv = $('gl'), mcv = $('mask');
 const mctx = mcv.getContext('2d');
 
@@ -704,7 +715,7 @@ async function enterEdit(file){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
   txt = null; cropBox = null; if(tool) setTool('');
-  edBase = editSrc = c; edOps = []; edOver = null; edSaved = true; editLm = null; mode = 'edit';
+  edFile = file; edBase = editSrc = c; edOps = []; edOver = null; edSaved = true; editLm = null; mode = 'edit';
   $('loading').style.display = 'none'; $('bUndo').disabled = true;
   setModeUI(); upV(c); showTab('pEdit'); layout();
   await findFace(false);
@@ -722,6 +733,7 @@ function setModeUI(){
   document.querySelector('#tabs [data-t="pEdit"]').classList.toggle('hid', !ed); $('tabs').style.gap = ed ? '18px' : ''; $('tabs').style.justifyContent = ed ? 'flex-start' : ''; $('tabs').style.paddingLeft = ed ? '16px' : '';
   $('bFlip').textContent = ed ? '다른 사진' : '전환';
   $('pvClose').textContent = ed ? '계속 편집' : '다시 찍기';
+  $('bGallery').textContent = S.shotMode === 'scan' ? '📄 사진 스캔' : '🖼 사진 편집';
   $('bGallery').classList.toggle('hid', ed); $('bBack').classList.toggle('hid', !ed);
   $('camBtns').classList.toggle('hid', ed); $('modes').classList.toggle('hid', ed);
   $('palmDot').classList.toggle('hid', ed || !S.palm);
@@ -736,7 +748,7 @@ function setModeUI(){
    원본(edBase)은 그대로 두고 편집 순서(edOps)를 다시 적용하는 방식이라 되돌리기가 가벼움.
    글자·그림은 필터 색에 물들지 않게 따로 된 층(edOver)에 그림 */
 const ov = $('ov'), octx = ov.getContext('2d');
-let edBase = null, edOps = [], edOver = null, tool = '', faceJob = 0, leaveT = 0, edSaved = true;
+let edFile = null, edBase = null, edOps = [], edOver = null, tool = '', faceJob = 0, leaveT = 0, edSaved = true;
 let cropBox = null, cropAR = 0, txt = null, stroke = null, drag = null;
 let penCol = '#e53935', txtCol = '#ffffff';
 const ED_COLS = ['#ffffff','#111111','#e53935','#ffd34d','#2f80ed','#12a67e'];
@@ -1137,7 +1149,7 @@ const setTimerLabel = () => $('bTimer').textContent = S.timer ? `⏱ ${S.timer}�
 setTimerLabel();
 $('bTimer').onclick = () => { S.timer = S.timer === 0 ? 3 : S.timer === 3 ? 10 : 0; save(); setTimerLabel(); };
 
-$('bFlip').onclick = async () => { if(mode === 'edit'){ if(!edSaved && Date.now() - leaveT > 3000){ leaveT = Date.now(); toast('저장하지 않은 편집이 있어요. 한 번 더 누르면 바꿔요', 3000); return; } $('fileIn').value = ''; $('fileIn').click(); return; }
+$('bFlip').onclick = async () => { if(mode === 'edit'){ if(!edSaved && Date.now() - leaveT > 3000){ leaveT = Date.now(); toast('저장하지 않은 편집이 있어요. 한 번 더 누르면 바꿔요', 3000); return; } pickScan = false; $('fileIn').value = ''; $('fileIn').click(); return; }
   S.facing = S.facing === 'user' ? 'environment' : 'user'; save(); smLm = null; lm = null; await startCam(); };
 
 const setPalmLabel = () => { $('bPalm').textContent = S.palm ? '✋ 켬' : '✋ 끔'; $('bPalm').classList.toggle('on', S.palm); $('palmDot').classList.toggle('hid', !S.palm || mode === 'edit'); };
@@ -1157,13 +1169,21 @@ document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
   setModeUI();
   if(S.shotMode === 'four') toast('네컷: 3초 간격으로 4장 찍어요', 2000);
   if(S.shotMode === 'video') toast('동영상: 누르면 녹화, 다시 누르면 끝 (최대 60초)', 2200);
-  if(S.shotMode === 'scan'){ toast('스캔: 문서를 찍으면 반듯하게 펴서 PDF·JPG로 저장해요', 2400);
+  if(S.shotMode === 'scan'){ toast('문서를 찍거나, 불러오기로 찍어 둔 사진을 골라요', 2600);
     if(S.facing === 'user'){ S.facing = 'environment'; save(); smLm = null; lm = null; startCam(); } }
 });
 document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === S.shotMode));
 
-$('bGallery').onclick = () => { $('fileIn').value = ''; $('fileIn').click(); };
-$('fileIn').onchange = e => { const f = e.target.files && e.target.files[0]; if(f) enterEdit(f); };
+$('bGallery').onclick = () => { pickScan = S.shotMode === 'scan'; $('fileIn').value = ''; $('fileIn').click(); };
+let pickScan = false;
+$('fileIn').onchange = e => { const f = e.target.files && e.target.files[0]; if(!f) return; if(pickScan) toScanner(f); else enterEdit(f); };
+$('fileIn').addEventListener('cancel', () => pickScan = false);
+$('bScanPick').onclick = () => { if(busy) return; pickScan = true; $('fileIn').value = ''; $('fileIn').click(); };
+$('bDoc').onclick = async () => {   // 지금 사진을 문서 스캐너로 (고친 게 없으면 원본 파일 그대로)
+  if(busy) return; setTool(''); let b = edFile;
+  if(edOps.length){ const c = mkCv(editSrc.width, editSrc.height), x = c.getContext('2d'); x.drawImage(editSrc, 0, 0); if(edOver) x.drawImage(edOver, 0, 0); b = await toBlob(c); }
+  toast('문서 스캐너로 여는 중…', 3000); await toScanner(b);
+};
 $('bBack').onclick = exitEdit;
 
 const cmp = $('bCompare');
@@ -1205,6 +1225,9 @@ async function scanShot(){
     c.getContext('2d').drawImage(vid, 0, 0); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95)); }
   snapFlash(); await off();
   if(!blob){ toast('촬영에 실패했어요'); return; }
+  await toScanner(blob);
+}
+async function toScanner(blob){
   try {
     const db = await new Promise((res, rej) => { const r = indexedDB.open('ppossha_scan', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -1510,6 +1533,23 @@ requestAnimationFrame(loop);
   $('loading').style.display = 'none';
   toast(landmarker ? '준비 완료' : '필터 모드', 1200);
 })();
+/* ---------- 자동 업데이트: 서버에 새 버전이 있으면 하던 일이 없을 때 새로 열기 ---------- */
+let verAt = 0;
+async function checkNew(force){
+  if(!force && Date.now() - verAt < 60000) return; verAt = Date.now();
+  try {
+    const t = await (await fetch('./?u=' + Date.now(), {cache:'no-store'})).text(), m = t.match(/const VER = '([\d.]+)'/);
+    if(!m){ if(force) toast('확인하지 못했어요. 잠시 뒤 다시 눌러 주세요', 2200); return; }
+    if(m[1] === VER){ if(force) toast('최신 버전이에요 (v' + VER + ')', 2000); return; }
+    if(mode === 'edit' || rec || busy || !$('preview').hidden){ verAt = 0; return; }   // 하던 일이 끝난 뒤 다시 확인
+    if(!force && sessionStorage.getItem('ver_try') === m[1]) return;                       // 같은 버전으로 계속 새로 여는 것 방지
+    sessionStorage.setItem('ver_try', m[1]);
+    const q = new URLSearchParams(location.search); q.set('v', m[1]); location.replace('./?' + q);
+  } catch(e) { if(force) toast('인터넷 연결을 확인해 주세요', 2000); }
+}
+$('mNew').onclick = () => { $('menu').classList.add('hid'); checkNew(true); };
+checkNew(); setInterval(() => { if(!document.hidden) checkNew(); }, 300000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) checkNew(); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden && stream && stream.getVideoTracks()[0]?.readyState === 'ended') startCam(); });
 </script>
 </body>

@@ -52,7 +52,7 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:
   <div class="row" id="modes">
     <button data-m="color">선명 컬러</button><button data-m="gray">흑백</button><button data-m="bw">진한 흑백</button><button data-m="none">원본</button>
   </div>
-  <div class="row"><button id="back">모서리 수정</button><button class="go" id="add">페이지 추가</button></div>
+  <div class="row"><button id="back">테두리 다시 맞추기</button><button class="go" id="add">페이지 추가</button></div>
 </section>
 
 <section id="saved" hidden>
@@ -89,13 +89,16 @@ async function load(input) {
 }
 async function loadBlob(f) {
   try {
-    const img = await createImageBitmap(f, {imageOrientation: 'from-image'});
+    let img;
+    try { img = await createImageBitmap(f, {imageOrientation: 'from-image'}); }
+    catch { img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); }
     const k = Math.min(1, 2600 / Math.max(img.width, img.height));
     src = canvas(Math.round(img.width * k), Math.round(img.height * k));
     ctxOf(src).drawImage(img, 0, 0, src.width, src.height);
   } catch { $('msg').textContent = '이 파일은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.'; return; }
   pts = detect(src);
   show('edit'); drawCrop();
+  $('scan').click();   // 바로 스캔 결과까지 보여주고, 테두리가 안 맞을 때만 '모서리 수정'
 }
 
 const allCorners = () => [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]];
@@ -129,30 +132,60 @@ function detect(c) {
       cand[i].push(at);
     });
   }
-  let found, top = 0;
-  for (const p of cand[0]) for (const q of cand[1]) for (const r of cand[2]) for (const u of cand[3]) {
-    const quad = [p, q, r, u];
+  let found = [[0, 0], [w, 0], [w, h], [0, h]], top = 0;
+  const tryQuad = quad => {
     // 모서리 각이 직각에서 25° 넘게 벗어나면 종이가 아니라 그림자 선이다
     if (quad.some((a, i) => {
       const b = quad[(i + 1) % 4], z = quad[(i + 3) % 4], x = b[0] - a[0], y = b[1] - a[1], X = z[0] - a[0], Y = z[1] - a[1];
       return Math.abs(x * X + y * Y) > 0.43 * Math.hypot(x, y) * Math.hypot(X, Y);
-    })) continue;
+    })) return;
     const area = Math.abs(quad.reduce((s, a, i) => s + a[0] * quad[(i + 1) % 4][1] - quad[(i + 1) % 4][0] * a[1], 0)) / 2;
     const score = area * quad.reduce((s, a, i) => s * support(v, w, h, a, quad[(i + 1) % 4]), 1);
     if (score > top) { top = score; found = quad; }
+  };
+  for (const p of cand[0]) for (const q of cand[1]) for (const r of cand[2]) for (const u of cand[3]) tryQuad([p, q, r, u]);
+  // 모서리가 가려지거나 배경에도 밝은 물건이 있을 때: 네 변을 직선으로 따로 찾아 만나는 점을 모서리로 쓴다
+  const S = [0, 1, 2, 3].map(i => sideLines(v, w, h, i));   // 위·오른쪽·아래·왼쪽
+  const meet = ([a, b], [c, e]) => { const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = e[0] - c[0], y2 = e[1] - c[1], q = x1 * y2 - y1 * x2,
+    t = ((c[0] - a[0]) * y2 - (c[1] - a[1]) * x2) / q; return [a[0] + x1 * t, a[1] + y1 * t]; };
+  for (const t of S[0]) for (const r of S[1]) for (const b of S[2]) for (const l of S[3]) {
+    const quad = [meet(l, t), meet(t, r), meet(r, b), meet(b, l)];
+    if (quad.every(([a, c]) => a >= -w * 0.06 && c >= -h * 0.06 && a <= w * 1.06 && c <= h * 1.06)) tryQuad(quad);
   }
-  return found.map(([a, b]) => [a / k, b / k]);
+  return found.map(([a, b]) => [Math.max(0, Math.min(c.width, a / k)), Math.max(0, Math.min(c.height, b / k))]);
 }
 
-// 변 위의 점 중 안쪽이 바깥보다 밝은 비율 (사진 가장자리는 0.55로 친다)
+// 한 변(0 위, 1 오른쪽, 2 아래, 3 왼쪽)이 될 만한 직선 후보: 안쪽이 바깥보다 밝은 점이 많은 순
+function sideLines(v, w, h, side) {
+  const vert = side % 2, far = side === 1 || side === 2, L = vert ? h : w, D = vert ? w : h, all = [];
+  const at = (s, o) => { o = Math.round(o); if (far) o = D - 1 - o; return o < 0 || o >= D ? -1 : vert ? v[s * w + o] : v[o * w + s]; };
+  for (let a = -20; a < D * 0.45; a += 2) for (let b = -20; b < D * 0.45; b += 2) {
+    if (Math.abs(a - b) > L * 0.35) continue;
+    let n = 0;
+    for (let j = 1; j < 40; j++) {
+      const o = a + (b - a) * j / 40, s = Math.round((L - 1) * j / 40), u = at(s, o - 4), i = at(s, o + 4), u2 = at(s, o - 2), i2 = at(s, o + 2);
+      if (u >= 0 && i > u * 1.15 + 5) n += 0.5;
+      if (u2 >= 0 && i2 > u2 * 1.15 + 5) n += 0.5;
+    }
+    if (n > 12) all.push([n, a, b]);
+  }
+  all.sort((p, q) => q[0] - p[0]);
+  const keep = [[0, 0, 0]];
+  for (const p of all) { if (keep.length > 9) break; if (keep.every(q => Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]) > 10)) keep.push(p); }
+  return keep.map(([, a, b]) => { if (far) { a = D - 1 - a; b = D - 1 - b; } return vert ? [[a, 0], [b, h - 1]] : [[0, a], [w - 1, b]]; });
+}
+
+// 변 위의 점 중 안쪽이 바깥보다 밝은 비율 (사진 가장자리는 0.5로 친다)
 function support(v, w, h, [x, y], [X, Y]) {
   const len = Math.hypot(X - x, Y - y) || 1, nx = (Y - y) / len, ny = (x - X) / len;
   let sum = 0;
   for (let j = 1; j < 40; j++) {
     const a = x + (X - x) * j / 40, b = y + (Y - y) * j / 40;
     const at = d => { const c = Math.round(a + nx * d), r = Math.round(b + ny * d); return c < 0 || r < 0 || c >= w || r >= h ? null : v[r * w + c]; };
-    const out = at(4), inn = at(-4);
-    sum += out === null || inn === null ? 0.55 : inn > out * 1.15 + 5 ? 1 : 0;
+    for (const g of [2, 4]) {   // 가까운 거리도 함께 봐야 종이 끝에 딱 붙는다
+      const out = at(g), inn = at(-g);
+      sum += out === null || inn === null ? 0.25 : inn > out * 1.15 + 5 ? 0.5 : 0;
+    }
   }
   return sum / 39;
 }
