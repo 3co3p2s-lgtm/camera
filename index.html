@@ -111,13 +111,24 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 #pvBar.c4 button{min-width:74px;font-size:14px}
 #pvBar #pvCouple{background:#ff9ab6;color:#3a1020;font-weight:700}
 video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#ov{position:absolute;touch-action:none;pointer-events:none}
+#edTools{gap:6px;padding-bottom:8px}
+#edTools button{flex:none;width:58px;height:54px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:#ddd;font-size:12px;padding:0;line-height:1.5}
+#edTools button i{display:block;font-style:normal;font-size:18px;line-height:22px}
+#edTools button.on{background:#ff6f91;color:#fff}
+#edTools button:disabled{opacity:.35}
+#eCrop{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+#eCrop .mybtn{flex:none}
+#stkList button{flex:none;width:40px;height:40px;border:0;background:none;font-size:28px;padding:0}
+#edText{flex:1;min-width:0;height:36px;border-radius:10px;border:1px solid #333;background:#151515;color:#fff;padding:0 12px;font-size:16px;user-select:text;-webkit-user-select:text}
+#eDone{width:100%;margin-bottom:6px;background:#fff;color:#111;font-weight:700}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="top">
     <div class="grp">
-      <button class="tb" id="bGallery">🖼 사진 보정</button>
+      <button class="tb" id="bGallery">🖼 사진 편집</button>
       <button class="tb hid" id="bBack">← 카메라로</button>
       <button class="tb hid" id="bCouple" style="background:#ff6f91">💕 캘린더</button>
     </div>
@@ -135,6 +146,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
   </div>
   <div id="stage">
     <canvas id="gl"></canvas>
+    <canvas id="ov" class="hid"></canvas>
     <div id="ring"></div>
     <div id="zoomLbl" class="hid">1.0x</div>
     <div id="recDot" class="hid">● 00:00</div>
@@ -144,15 +156,53 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="palmDot" class="hid">✋</div>
     <div id="msg" style="opacity:0"></div>
     <div id="fOver" class="hid"><input type="range" id="sFAmt" min="0" max="100"><span id="vFAmt"></span><button id="bSkin">피부보호</button><button id="bFav">☆ 즐겨찾기</button></div>
-    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.7</div></div>
+    <div id="loading"><b>뽀샤캠</b><div id="loadTxt">카메라를 켜는 중…</div><div style="font-size:11px;color:#555">v1.8</div></div>
   </div>
   <div id="panel">
     <div id="tabs">
+      <button data-t="pEdit" class="hid">편집</button>
       <button data-t="pFilter" class="on">필터</button>
       <button data-t="pBeauty">뷰티</button>
       <button data-t="pMakeup">메이크업</button>
       <button data-t="pAdjust">조정</button>
       <button class="tclose" id="bPanel">접기</button>
+    </div>
+    <div id="pEdit" class="pane">
+      <div id="edTools" class="hscroll">
+        <button id="bUndo" disabled><i>↩</i>되돌리기</button>
+        <button data-e="crop"><i>✂</i>자르기</button>
+        <button data-e="rot"><i>⟳</i>회전</button>
+        <button data-e="straight"><i>∠</i>기울기</button>
+        <button data-e="auto"><i>☀</i>자동 밝기</button>
+        <button data-e="text"><i>가</i>글자</button>
+        <button data-e="sticker"><i>☺</i>스티커</button>
+        <button data-e="pen"><i>✎</i>그리기</button>
+        <button data-e="mosaic"><i>▦</i>모자이크</button>
+        <button data-e="bg"><i>◐</i>배경</button>
+        <button data-e="frame"><i>▢</i>테두리</button>
+        <button data-e="flipH"><i>⇋</i>좌우반전</button>
+        <button data-e="flipV"><i>⇅</i>상하반전</button>
+      </div>
+      <div id="eCrop" class="hid">
+        <button class="mybtn" data-r="0">자유</button><button class="mybtn" data-r="1">1:1</button><button class="mybtn" data-r="0.75">3:4</button><button class="mybtn" data-r="1.3333333">4:3</button><button class="mybtn" data-r="0.5625">9:16</button><button class="mybtn" data-r="1.7777778">16:9</button>
+      </div>
+      <div id="eStraight" class="row hid"><label>기울기</label><input type="range" id="sStr" min="-30" max="30"><span id="vStr">0°</span></div>
+      <div id="eText" class="hid">
+        <div class="row"><input type="text" id="edText" maxlength="40" placeholder="글자를 쓰고 사진에서 끌어 옮기세요"><button class="mybtn" id="edDate">오늘 날짜</button></div>
+        <div class="row"><label>크기</label><input type="range" id="sTxt" min="5" max="100" value="25"></div>
+        <div class="sw" id="txtCols"><div class="t">색</div></div>
+      </div>
+      <div id="eSticker" class="hid">
+        <div class="hscroll" id="stkList"></div>
+        <div class="row"><label>크기</label><input type="range" id="sStk" min="10" max="100" value="45"></div>
+      </div>
+      <div id="eBg" class="sw hid"><button class="mybtn" data-b="blur">흐리게</button></div>
+      <div id="eFrame" class="sw hid"><div class="t">색</div></div>
+      <div id="ePen" class="hid">
+        <div class="row"><label>굵기</label><input type="range" id="sPen" min="0" max="100" value="30"></div>
+        <div class="sw" id="penCols"><div class="t">색</div></div>
+      </div>
+      <button class="mybtn hid" id="eDone">✓ 완료</button>
     </div>
     <div id="pFilter" class="pane on">
       <div id="fcats" class="hscroll"></div>
@@ -220,11 +270,13 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
 <input type="file" id="fileIn" accept="image/*">
 
 <script type="module">
-import {FaceLandmarker, GestureRecognizer, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import {FaceLandmarker, GestureRecognizer, ImageSegmenter, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const GEST_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
+
+const SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
 const $ = id => document.getElementById(id);
 const vid = $('vid'), cv = $('gl'), mcv = $('mask');
@@ -495,7 +547,7 @@ function layout(){
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
   mcv.width = 320; mcv.height = Math.max(1, Math.round(320*vh/vw));
   gl.viewport(0, 0, cv.width, cv.height);
-  dirty = true;
+  dirty = true; placeOv();
 }
 window.addEventListener('resize', () => setTimeout(layout, 100));
 
@@ -606,7 +658,7 @@ async function startCam(){
   try {
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing, width:{ideal:1920}, height:{ideal:1080}}, audio:false});
   } catch(e) {
-    $('loadTxt').innerHTML = '카메라를 열 수 없어요 (' + e.name + ')<br><br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용 후 새로고침해 주세요.';
+    $('loadTxt').innerHTML = '카메라를 열 수 없어요 (' + e.name + ')<br><br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용 후 새로고침해 주세요.<br><br>🖼 사진 편집은 카메라 없이도 쓸 수 있어요.';
     return false;
   }
   vid.srcObject = stream;
@@ -651,20 +703,25 @@ async function enterEdit(file){
   const sc = Math.min(1, MAXTEX/Math.max(w, h)); w = Math.round(w*sc); h = Math.round(h*sc);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
-  editSrc = c; editLm = null; mode = 'edit';
-  setModeUI(); upV(c); layout();
-  toast('얼굴 찾는 중…', 5000);
-  try {
-    if(!imgLandmarker) imgLandmarker = await createFace('IMAGE');
-    const r = imgLandmarker.detect(c);
-    editLm = (r.faceLandmarks && r.faceLandmarks[0]) || null;
-    toast(editLm ? '보정을 적용했어요' : '얼굴을 찾지 못했어요 (필터만 적용)', 1800);
-  } catch(e) { toast('얼굴 인식에 실패했어요 (필터만 적용)', 1800); }
-  dirty = true;
+  txt = null; cropBox = null; if(tool) setTool('');
+  edBase = editSrc = c; edOps = []; edOver = null; edSaved = true; editLm = null; mode = 'edit';
+  $('loading').style.display = 'none'; $('bUndo').disabled = true;
+  setModeUI(); upV(c); showTab('pEdit'); layout();
+  await findFace(false);
 }
-function exitEdit(){ mode = 'cam'; editSrc = null; editLm = null; setModeUI(); layout(); }
+function exitEdit(){
+  if(!edSaved && Date.now() - leaveT > 3000){ leaveT = Date.now(); toast('저장하지 않은 편집이 있어요. 한 번 더 누르면 나가요', 3000); return; }
+  txt = null; cropBox = null; setTool('');
+  mode = 'cam'; editSrc = edBase = edOver = null; edOps = []; editLm = null; faceJob++; setModeUI();
+  if($('pEdit').classList.contains('on')) showTab('pFilter');
+  if(!stream) $('loading').style.display = 'flex';
+  lastT = -1; vdim = [0,0]; layout();
+}
 function setModeUI(){
   const ed = mode === 'edit';
+  document.querySelector('#tabs [data-t="pEdit"]').classList.toggle('hid', !ed); $('tabs').style.gap = ed ? '18px' : ''; $('tabs').style.justifyContent = ed ? 'flex-start' : ''; $('tabs').style.paddingLeft = ed ? '16px' : '';
+  $('bFlip').textContent = ed ? '다른 사진' : '전환';
+  $('pvClose').textContent = ed ? '계속 편집' : '다시 찍기';
   $('bGallery').classList.toggle('hid', ed); $('bBack').classList.toggle('hid', !ed);
   $('camBtns').classList.toggle('hid', ed); $('modes').classList.toggle('hid', ed);
   $('palmDot').classList.toggle('hid', ed || !S.palm);
@@ -674,6 +731,228 @@ function setModeUI(){
   { const sc = !ed && S.shotMode === 'scan'; if($('app').classList.contains('scanMode') !== sc){ $('app').classList.toggle('scanMode', sc); setTimeout(layout, 0); } }
   $('ring').style.display = (!ed && S.light >= 2) ? 'block' : 'none';
 }
+
+/* ---------- 사진 편집: 자르기·회전·글자·그리기·모자이크 ----------
+   원본(edBase)은 그대로 두고 편집 순서(edOps)를 다시 적용하는 방식이라 되돌리기가 가벼움.
+   글자·그림은 필터 색에 물들지 않게 따로 된 층(edOver)에 그림 */
+const ov = $('ov'), octx = ov.getContext('2d');
+let edBase = null, edOps = [], edOver = null, tool = '', faceJob = 0, leaveT = 0, edSaved = true;
+let cropBox = null, cropAR = 0, txt = null, stroke = null, drag = null;
+let penCol = '#e53935', txtCol = '#ffffff';
+const ED_COLS = ['#ffffff','#111111','#e53935','#ffd34d','#2f80ed','#12a67e'];
+const mkCv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+
+function geoOp(c, o){   // 모양이 바뀌는 편집: 사진과 글자 층에 똑같이 적용
+  const w = c.width, h = c.height; let r, x;
+  if(o.k === 'rot'){ r = mkCv(h, w); x = r.getContext('2d'); x.translate(h, 0); x.rotate(Math.PI/2); }
+  else if(o.k === 'flipH'){ r = mkCv(w, h); x = r.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); }
+  else if(o.k === 'flipV'){ r = mkCv(w, h); x = r.getContext('2d'); x.translate(0, h); x.scale(1, -1); }
+  else if(o.k === 'crop'){ r = mkCv(o.w*w, o.h*h); x = r.getContext('2d'); x.translate(-Math.round(o.x*w), -Math.round(o.y*h)); }
+  else if(o.k === 'frame'){ const b = Math.round(Math.max(w, h)*0.03); r = mkCv(w + b*2, h + b*2); x = r.getContext('2d');
+    x.fillStyle = o.c; x.fillRect(0, 0, r.width, r.height); x.clearRect(b, b, w, h); x.translate(b, b); }
+  else { r = mkCv(w, h); x = r.getContext('2d'); const a = o.deg*Math.PI/180, s = Math.cos(a) + Math.abs(Math.sin(a))*Math.max(w/h, h/w);
+    x.translate(w/2, h/2); x.rotate(a); x.scale(s, s); x.translate(-w/2, -h/2); }   // 기울기: 빈 모서리가 안 보이게 살짝 확대
+  x.drawImage(c, 0, 0); return r;
+}
+function line(x, o, w, h){
+  x.lineCap = x.lineJoin = 'round'; x.lineWidth = o.r*Math.max(w, h);
+  x.beginPath(); o.pts.forEach((p, i) => i ? x.lineTo(p[0]*w, p[1]*h) : x.moveTo(p[0]*w, p[1]*h));
+  if(o.pts.length === 1) x.lineTo(o.pts[0][0]*w + 0.1, o.pts[0][1]*h);
+  x.stroke();
+}
+function mosaicOn(x, src, o, w, h){
+  const k = 45/Math.max(w, h), sm = mkCv(w*k, h*k); sm.getContext('2d').drawImage(src, 0, 0, sm.width, sm.height);
+  const l = mkCv(w, h), y = l.getContext('2d'); line(y, o, w, h);
+  y.globalCompositeOperation = 'source-in'; y.imageSmoothingEnabled = false; y.drawImage(sm, 0, 0, w, h);
+  x.drawImage(l, 0, 0);
+}
+function autoLight(c){   // 가장 어두운 곳과 밝은 곳을 찾아 전체 밝기를 고르게 폄
+  const t = mkCv(120, 120), y = t.getContext('2d'); y.drawImage(c, 0, 0, 120, 120); const d = y.getImageData(0, 0, 120, 120).data, v = [];
+  for(let i = 0; i < d.length; i += 4) v.push(d[i]*.299 + d[i+1]*.587 + d[i+2]*.114); v.sort((a, b) => a - b);
+  const lo = Math.min(60, v[72]), hi = Math.max(lo + 60, v[14327]), mid = Math.min(.98, Math.max(.05, (v[7200] - lo)/(hi - lo)));
+  const g = Math.min(1.15, Math.max(.55, Math.log(.48)/Math.log(mid))), lut = new Uint8ClampedArray(256);
+  for(let i = 0; i < 256; i++) lut[i] = 255*Math.pow(Math.min(1, Math.max(0, (i - lo)/(hi - lo))), g);
+  const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), q = im.data;
+  for(let i = 0; i < q.length; i += 4){ q[i] = lut[q[i]]; q[i+1] = lut[q[i+1]]; q[i+2] = lut[q[i+2]]; }
+  x.putImageData(im, 0, 0);
+}
+let seg = null;
+async function personMask(c){   // 사람만 남기는 마스크 (얼굴 인식과 같은 MediaPipe, 폰 안에서 처리)
+  if(!seg){ const fs = await getFs(), opt = d => ({baseOptions:{modelAssetPath:SEG_MODEL, delegate:d}, runningMode:'IMAGE', outputConfidenceMasks:true, outputCategoryMask:false});
+    try { seg = await ImageSegmenter.createFromOptions(fs, opt('GPU')); } catch(e) { seg = await ImageSegmenter.createFromOptions(fs, opt('CPU')); } }
+  const k = Math.min(1, 640/Math.max(c.width, c.height)), t = mkCv(c.width*k, c.height*k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+  let m = null, n = 0;
+  seg.segment(t, r => { const M = r.confidenceMasks[r.confidenceMasks.length-1], a = M.getAsFloat32Array(); m = mkCv(M.width, M.height);
+    const y = m.getContext('2d'), im = y.createImageData(M.width, M.height);
+    for(let i = 0; i < a.length; i++){ const v = Math.min(1, Math.max(0, (a[i] - .3)/.45)); im.data[i*4+3] = v*255; if(v > .5) n++; }
+    y.putImageData(im, 0, 0); n /= a.length; });
+  return n > 0.01 ? m : null;
+}
+function bgOn(c, o){
+  const w = c.width, h = c.height, l = mkCv(w, h), y = l.getContext('2d'), x = c.getContext('2d');
+  y.drawImage(c, 0, 0); y.globalCompositeOperation = 'destination-in'; y.imageSmoothingQuality = 'high'; y.drawImage(o.m, 0, 0, w, h);
+  if(o.c === 'blur'){ const t = mkCv(w, h), z = t.getContext('2d'); z.filter = `blur(${Math.round(Math.max(w, h)*0.012)}px)`; z.drawImage(c, 0, 0); x.drawImage(t, 0, 0); }
+  else { x.fillStyle = o.c; x.fillRect(0, 0, w, h); }
+  x.drawImage(l, 0, 0);
+}
+async function setBg(col){
+  if(busy) return; const l = edOps[edOps.length-1];
+  if(l && l.k === 'bg'){ edOps.pop(); pushOp({...l, c:col}); return; }
+  busy = true; toast('사람을 찾는 중…', 8000); const n = edOps.length, base = edBase;
+  try { const m = await personMask(editSrc); if(base !== edBase || n !== edOps.length) return;
+    if(m){ pushOp({k:'bg', c:col, m}); toast('배경을 바꿨어요'); } else toast('사람을 찾지 못했어요. 인물 사진에서만 돼요', 2500);
+  } catch(e) { toast('배경 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요', 2500); } finally { busy = false; }
+}
+function textOn(x, o, w, h){
+  let fs = o.s/100*Math.min(w, h)*0.4;
+  const font = () => x.font = `700 ${fs}px -apple-system, "Noto Sans KR", sans-serif`;
+  font(); const tw = x.measureText(o.t).width; if(tw > w*0.96){ fs *= w*0.96/tw; font(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = fs*0.12; x.strokeStyle = isDark(o.c) ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.55)';
+  if(!o.e) x.strokeText(o.t, o.x*w, o.y*h); x.fillStyle = o.c; x.fillText(o.t, o.x*w, o.y*h);
+}
+function rebuild(face = true){
+  let c = mkCv(edBase.width, edBase.height), o = null; c.getContext('2d').drawImage(edBase, 0, 0);
+  const over = () => { if(!o) o = mkCv(c.width, c.height); return o.getContext('2d'); };
+  edOps.forEach(p => {
+    if(p.k === 'mosaic') mosaicOn(c.getContext('2d'), c, p, c.width, c.height);
+    else if(p.k === 'pen'){ const x = over(); x.strokeStyle = p.c; line(x, p, c.width, c.height); }
+    else if(p.k === 'auto') autoLight(c);
+    else if(p.k === 'bg') bgOn(c, p);
+    else if(p.k === 'text') textOn(over(), p, c.width, c.height);
+    else { if(p.k === 'frame') over(); c = geoOp(c, p); if(o) o = geoOp(o, p); }
+  });
+  editSrc = c; edOver = o; upV(c); layout();
+  $('bUndo').disabled = !edOps.length;
+  if(face) findFace(true);
+}
+function pushOp(o){ edOps.push(o); edSaved = false; rebuild(!['pen','text','mosaic','auto','bg'].includes(o.k)); }
+
+async function findFace(quiet){
+  const job = ++faceJob, c = editSrc; editLm = null; dirty = true;
+  if(!quiet) toast('얼굴 찾는 중…', 5000);
+  let t = '';
+  try {
+    if(!imgLandmarker) imgLandmarker = await createFace('IMAGE');
+    if(job !== faceJob || mode !== 'edit') return;
+    const r = imgLandmarker.detect(c);
+    editLm = (r.faceLandmarks && r.faceLandmarks[0]) || null;
+    t = editLm ? '보정을 적용했어요' : '얼굴이 없는 사진이에요 (필터·편집만 적용)';
+  } catch(e) { t = '얼굴 인식 없이 편집해요'; }
+  if(job !== faceJob || mode !== 'edit') return;
+  if(!quiet) toast(t, 1800);
+  dirty = true;
+}
+
+/* 화면 위 층: 글자·그림·자르기 상자 */
+function placeOv(){
+  const ed = mode === 'edit'; ov.classList.toggle('hid', !ed); if(!ed) return;
+  const a = cv.getBoundingClientRect(), b = $('stage').getBoundingClientRect(), d = Math.min(3, window.devicePixelRatio || 1);
+  ov.style.left = (a.left - b.left) + 'px'; ov.style.top = (a.top - b.top) + 'px'; ov.style.width = a.width + 'px'; ov.style.height = a.height + 'px';
+  ov.width = Math.max(1, Math.round(a.width*d)); ov.height = Math.max(1, Math.round(a.height*d));
+  drawOv();
+}
+function drawOv(){
+  const w = ov.width, h = ov.height, d = w/(parseFloat(ov.style.width) || w); octx.clearRect(0, 0, w, h);
+  if(orig) return;
+  if(edOver) octx.drawImage(edOver, 0, 0, w, h);
+  if(stroke){ if(stroke.k === 'mosaic') mosaicOn(octx, editSrc, stroke, w, h); else { octx.strokeStyle = stroke.c; line(octx, stroke, w, h); } }
+  if(txt && txt.t) textOn(octx, txt, w, h);
+  if(tool === 'crop' && cropBox){
+    const x = cropBox.x*w, y = cropBox.y*h, cw = cropBox.w*w, ch = cropBox.h*h;
+    octx.fillStyle = 'rgba(0,0,0,.6)'; octx.beginPath(); octx.rect(0, 0, w, h); octx.rect(x, y, cw, ch); octx.fill('evenodd');
+    octx.strokeStyle = 'rgba(255,255,255,.45)'; octx.lineWidth = d; octx.beginPath();
+    [1/3, 2/3].forEach(t => { octx.moveTo(x + cw*t, y); octx.lineTo(x + cw*t, y + ch); octx.moveTo(x, y + ch*t); octx.lineTo(x + cw, y + ch*t); }); octx.stroke();
+    octx.strokeStyle = '#fff'; octx.lineWidth = 2*d; octx.strokeRect(x, y, cw, ch);
+    octx.fillStyle = '#ff6f91'; [[x,y],[x+cw,y],[x,y+ch],[x+cw,y+ch]].forEach(p => { octx.beginPath(); octx.arc(Math.min(w-9*d, Math.max(9*d, p[0])), Math.min(h-9*d, Math.max(9*d, p[1])), 9*d, 0, 7); octx.fill(); });
+  }
+  if(tool === 'straight'){ octx.strokeStyle = 'rgba(255,255,255,.5)'; octx.lineWidth = d; octx.beginPath();
+    for(let i = 1; i < 6; i++){ octx.moveTo(w*i/6, 0); octx.lineTo(w*i/6, h); octx.moveTo(0, h*i/6); octx.lineTo(w, h*i/6); } octx.stroke(); }
+}
+const ovPos = e => { const r = ov.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left)/r.width)), Math.min(1, Math.max(0, (e.clientY - r.top)/r.height))]; };
+ov.addEventListener('pointerdown', e => {
+  if(!tool || drag) return; e.preventDefault(); const p = ovPos(e);
+  if(tool === 'pen' || tool === 'mosaic') stroke = {k:tool, c:penCol, r:(tool === 'pen' ? 0.003 + $('sPen').value/100*0.03 : 0.02 + $('sPen').value/100*0.1), pts:[p]};
+  else if((tool === 'text' || tool === 'sticker') && txt){ txt.x = p[0]; txt.y = p[1]; }
+  else if(tool === 'crop'){
+    const r = ov.getBoundingClientRect(), B = cropBox;
+    const cs = [[0,0],[1,0],[0,1],[1,1]].map(([a, b]) => ({a, b, d:Math.hypot((B.x + a*B.w - p[0])*r.width, (B.y + b*B.h - p[1])*r.height)})).sort((m, n) => m.d - n.d);
+    drag = {id:e.pointerId, p, B:{...B}, c: cs[0].d < 44 ? cs[0] : null}; ov.setPointerCapture(e.pointerId); return;
+  } else return;
+  drag = {id:e.pointerId}; ov.setPointerCapture(e.pointerId); drawOv();
+});
+ov.addEventListener('pointermove', e => {
+  if(!drag || drag.id !== e.pointerId) return; const p = ovPos(e);
+  if(stroke) stroke.pts.push(p);
+  else if((tool === 'text' || tool === 'sticker') && txt){ txt.x = p[0]; txt.y = p[1]; }
+  else if(tool === 'crop' && drag.B){
+    const B = drag.B, dx = p[0] - drag.p[0], dy = p[1] - drag.p[1];
+    if(!drag.c){ cropBox.x = Math.min(1 - B.w, Math.max(0, B.x + dx)); cropBox.y = Math.min(1 - B.h, Math.max(0, B.y + dy)); }
+    else {   // 반대쪽 모서리를 고정하고 늘이기·줄이기
+      const {a, b} = drag.c, fx = a ? B.x : B.x + B.w, fy = b ? B.y : B.y + B.h, mw = a ? 1 - fx : fx, mh = b ? 1 - fy : fy;
+      let w = Math.min(mw, Math.max(0.05, B.w + (a ? dx : -dx))), h = Math.min(mh, Math.max(0.05, B.h + (b ? dy : -dy)));
+      if(cropAR){ const k = cropAR*editSrc.height/editSrc.width; h = w/k; if(h > mh){ h = mh; w = h*k; } }
+      cropBox = {x: a ? fx : fx - w, y: b ? fy : fy - h, w, h};
+    }
+  }
+  drawOv();
+});
+const ovEnd = e => { if(!drag || drag.id !== e.pointerId) return; drag = null; if(stroke){ const s = stroke; stroke = null; pushOp(s); } };
+['pointerup','pointercancel'].forEach(t => ov.addEventListener(t, ovEnd));
+
+function fitCrop(ar){
+  cropAR = ar; const k = ar ? ar*editSrc.height/editSrc.width : 1; let w = 1, h = 1;
+  if(ar){ if(k > 1) h = 1/k; else w = k; }
+  cropBox = {x:(1-w)/2, y:(1-h)/2, w, h};
+  document.querySelectorAll('#eCrop [data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === ar)); drawOv();
+}
+function commitTool(){   // 하던 편집을 사진에 반영
+  if(tool === 'crop' && cropBox && (cropBox.w < 0.995 || cropBox.h < 0.995)){ const b = cropBox; cropBox = null; pushOp({k:'crop', ...b}); }
+  if(txt && txt.t.trim()){ const t = txt; txt = null; pushOp({k:'text', ...t}); }
+  txt = null; cropBox = null;
+}
+function setTool(t){
+  if(tool) commitTool();
+  tool = t; ov.style.pointerEvents = ['crop','text','sticker','pen','mosaic'].includes(t) ? 'auto' : 'none';
+  document.querySelectorAll('#edTools [data-e]').forEach(b => b.classList.toggle('on', b.dataset.e === t));
+  $('eCrop').classList.toggle('hid', t !== 'crop'); $('eStraight').classList.toggle('hid', t !== 'straight');
+  $('eText').classList.toggle('hid', t !== 'text'); $('eSticker').classList.toggle('hid', t !== 'sticker'); $('eBg').classList.toggle('hid', t !== 'bg'); $('eFrame').classList.toggle('hid', t !== 'frame'); $('ePen').classList.toggle('hid', t !== 'pen' && t !== 'mosaic');
+  $('penCols').classList.toggle('hid', t !== 'pen'); $('eDone').classList.toggle('hid', !t);
+  if(t === 'crop') fitCrop(0);
+  if(t === 'straight'){ const l = edOps[edOps.length-1], v = l && l.k === 'straight' ? l.deg : 0; $('sStr').value = v; $('vStr').textContent = v + '°'; }
+  if(t === 'text'){ $('edText').value = ''; txt = {t:'', x:.5, y:.5, s:+$('sTxt').value, c:txtCol}; }
+  if(t === 'pen') toast('사진 위에 손가락으로 그리세요', 1800);
+  if(t === 'mosaic') toast('가릴 곳을 손가락으로 문지르세요', 1800);
+  setTimeout(layout, 0);
+}
+document.querySelectorAll('#edTools [data-e]').forEach(b => b.onclick = () => {
+  const k = b.dataset.e;
+  if(busy) return;
+  if(['rot','flipH','flipV'].includes(k)){ setTool(''); pushOp({k}); }
+  else if(k === 'auto'){ setTool(''); if(edOps.some(o => o.k === 'auto')) toast('이미 적용했어요'); else { pushOp({k}); toast('밝기를 맞췄어요'); } }
+  else setTool(tool === k ? '' : k);
+});
+$('eDone').onclick = () => setTool('');
+$('bUndo').onclick = () => { if(txt && txt.t){ $('edText').value = txt.t = ''; drawOv(); return; } txt = null; cropBox = null; tool && setTool(''); edOps.pop(); edSaved = false; rebuild(); };
+document.querySelectorAll('#eCrop [data-r]').forEach(b => b.onclick = () => fitCrop(+b.dataset.r));
+let strT;
+$('sStr').oninput = () => { const v = +$('sStr').value; $('vStr').textContent = v + '°'; clearTimeout(strT);
+  strT = setTimeout(() => { const l = edOps[edOps.length-1]; if(l && l.k === 'straight') edOps.pop(); if(v) edOps.push({k:'straight', deg:v}); edSaved = false; rebuild(); }, 60); };
+$('edText').oninput = e => { if(txt){ txt.t = e.target.value; drawOv(); } };
+$('edDate').onclick = () => { if(!txt) return; const d = new Date(), z = n => String(n).padStart(2,'0');
+  txt.t = (txt.t + ` ${d.getFullYear()}.${z(d.getMonth()+1)}.${z(d.getDate())}`).trim(); $('edText').value = txt.t; drawOv(); };
+$('sTxt').oninput = () => { if(txt){ txt.s = +$('sTxt').value; drawOv(); } };
+function edDots(id, get, set){ ED_COLS.forEach(c => { const b = document.createElement('button'); b.className = 'dot' + (c === get() ? ' on' : ''); b.style.background = c; if(c === '#111111') b.style.boxShadow = 'inset 0 0 0 1px #666';
+  b.onclick = () => { set(c); $(id).querySelectorAll('.dot').forEach(x => x.classList.toggle('on', x === b)); drawOv(); }; $(id).appendChild(b); }); }
+edDots('penCols', () => penCol, c => penCol = c);
+edDots('txtCols', () => txtCol, c => { txtCol = c; if(txt) txt.c = c; });
+'😀 😍 😎 😂 🥰 👍 ✌️ 👏 🙏 💪 ❤️ 💕 ⭐ ✨ 🔥 🎉 🎂 🌸 🍀 ☀️ 🥦 🍎 🐶 🐱 ✅ ❌ ⚠️ ❗ ❓ ➡️ ⬅️ ⬆️ ⬇️'.split(' ').forEach(t => { const b = document.createElement('button'); b.textContent = t;
+  b.onclick = () => { if(txt) commitTool(); txt = {t, e:1, x:.5, y:.5, s:+$('sStk').value, c:'#ffffff'}; drawOv(); toast('사진에서 끌어 옮기세요', 1500); }; $('stkList').appendChild(b); });
+$('sStk').oninput = () => { if(txt){ txt.s = +$('sStk').value; drawOv(); } };
+document.querySelector('#eBg [data-b]').onclick = () => setBg('blur');
+[['eBg', ['#ffffff','#dfe6ee','#8fb3d9','#ffd6e0','#111111'], setBg], ['eFrame', ['#ffffff','#111111','#ffd6e0','#cfe8ff','#fff1bd'], c => { if(edOps.length && edOps[edOps.length-1].k === 'frame') edOps.pop(); pushOp({k:'frame', c}); }]].forEach(([id, cols, fn]) =>
+  cols.forEach(c => { const b = document.createElement('button'); b.className = 'dot'; b.style.background = c; if(c === '#111111') b.style.boxShadow = 'inset 0 0 0 1px #666'; b.onclick = () => fn(c); $(id).appendChild(b); }));
+const showTab = id => document.querySelector(`#tabs button[data-t="${id}"]`).click();
 
 /* ---------- UI ---------- */
 let toastT;
@@ -844,6 +1123,7 @@ buildFilters(); buildSwatches('lipSw', LIPS, 'lip'); buildSwatches('bluSw', BLUS
 
 document.querySelectorAll('#tabs button[data-t]').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b));
+  if(tool && b.dataset.t !== 'pEdit') setTool('');
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.t));
   $('panel').classList.remove('hide'); $('bPanel').textContent = '접기'; setTimeout(layout, 0); syncFilterUI(); thumbsNow();
 });
@@ -857,7 +1137,8 @@ const setTimerLabel = () => $('bTimer').textContent = S.timer ? `⏱ ${S.timer}�
 setTimerLabel();
 $('bTimer').onclick = () => { S.timer = S.timer === 0 ? 3 : S.timer === 3 ? 10 : 0; save(); setTimerLabel(); };
 
-$('bFlip').onclick = async () => { S.facing = S.facing === 'user' ? 'environment' : 'user'; save(); smLm = null; lm = null; await startCam(); };
+$('bFlip').onclick = async () => { if(mode === 'edit'){ if(!edSaved && Date.now() - leaveT > 3000){ leaveT = Date.now(); toast('저장하지 않은 편집이 있어요. 한 번 더 누르면 바꿔요', 3000); return; } $('fileIn').value = ''; $('fileIn').click(); return; }
+  S.facing = S.facing === 'user' ? 'environment' : 'user'; save(); smLm = null; lm = null; await startCam(); };
 
 const setPalmLabel = () => { $('bPalm').textContent = S.palm ? '✋ 켬' : '✋ 끔'; $('bPalm').classList.toggle('on', S.palm); $('palmDot').classList.toggle('hid', !S.palm || mode === 'edit'); };
 setPalmLabel();
@@ -886,8 +1167,8 @@ $('fileIn').onchange = e => { const f = e.target.files && e.target.files[0]; if(
 $('bBack').onclick = exitEdit;
 
 const cmp = $('bCompare');
-const on = e => { e.preventDefault(); orig = 1; dirty = true; cmp.textContent = '원본 보기'; };
-const off = () => { if(orig){ orig = 0; dirty = true; } cmp.textContent = '원본'; };
+const on = e => { e.preventDefault(); orig = 1; dirty = true; drawOv(); cmp.textContent = '원본 보기'; };
+const off = () => { if(orig){ orig = 0; dirty = true; drawOv(); } cmp.textContent = '원본'; };
 cmp.addEventListener('pointerdown', on); ['pointerup','pointerleave','pointercancel'].forEach(t => cmp.addEventListener(t, off));
 
 /* ---------- 촬영 ---------- */
@@ -934,7 +1215,7 @@ async function scanShot(){
 async function shoot(byPalm){
   if(busy) return;
   if(mode === 'edit'){
-    busy = true; const c = await grab(); const b = await toBlob(c); busy = false;
+    busy = true; setTool(''); await sleep(30); const c = await grab(); if(edOver) c.getContext('2d').drawImage(edOver, 0, 0, c.width, c.height); const b = await toBlob(c); busy = false;
     if(b) showPreview(b, false); else toast('저장에 실패했어요');
     return;
   }
@@ -1177,7 +1458,7 @@ const fname = () => { const d = new Date(), z = n => String(n).padStart(2,'0');
   return `ppossha_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.` + (lastIsVideo ? (lastVidType.includes('mp4') ? 'mp4' : 'webm') : 'jpg'); };
 $('pvClose').onclick = () => { $('preview').hidden = true; $('pvVid').pause(); };
 $('pvSave').onclick = () => {
-  const a = document.createElement('a'); a.href = lastUrl; a.download = fname(); document.body.appendChild(a); a.click(); a.remove();
+  const a = document.createElement('a'); a.href = lastUrl; a.download = fname(); document.body.appendChild(a); a.click(); a.remove(); if(mode === 'edit') edSaved = true;
   toast('저장했어요 (다운로드 폴더 · 갤러리)', 2000); $('preview').hidden = true; $('pvVid').pause();
 };
 $('pvShare').onclick = async () => {
@@ -1219,12 +1500,12 @@ if(COUPLE){
 /* ---------- 시작 ---------- */
 if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
 setModeUI();
+requestAnimationFrame(loop);
 (async () => {
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     $('loadTxt').textContent = '이 주소에서는 카메라를 쓸 수 없어요. https 주소로 열어 주세요.'; return;
   }
   if(!(await startCam())) return;
-  requestAnimationFrame(loop);
   await initFace();
   $('loading').style.display = 'none';
   toast(landmarker ? '준비 완료' : '필터 모드', 1200);
