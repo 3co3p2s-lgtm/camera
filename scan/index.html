@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문서 스캐너</title>
+<meta name="claude:search" content="휴대폰으로 찍은 문서 사진을 스캔한 것처럼 바꾸는 앱. 사진을 고르면 종이 테두리를 찾아 반듯하게 펴고 그림자를 지운 뒤 JPG나 PDF로 저장한다. 모바일 문서 스캐너, 사진 PDF 변환.">
+<style>
+:root{--bg:#f2f4f5;--card:#fff;--ink:#0e1b2e;--sub:#5b6776;--accent:#12a67e;--line:#d5dbe0}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1622;--card:#182334;--ink:#eef2f5;--sub:#9aa7b6;--line:#2b394d}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+p{color:var(--sub);margin:8px 0}
+button,.pick{display:block;width:100%;min-height:48px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:center;cursor:pointer}
+.go{background:var(--accent);border-color:var(--accent);color:#fff}
+button.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:10px 0}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input:focus-visible+.pick,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+canvas{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:6px}
+#crop{touch-action:none}
+#modes button{font-size:14px;padding:8px 2px}
+#pages{display:flex;gap:8px;overflow-x:auto}
+#pages figure{margin:0;flex:none;width:92px;text-align:center}
+#pages img{width:100%;border:1px solid var(--line);border-radius:6px}
+#pages button{min-height:36px;padding:4px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1><a href="../" style="color:var(--sub);text-decoration:none;font-size:15px;font-weight:600;margin-right:10px">← 카메라</a>문서 스캐너</h1>
+
+<section id="start">
+  <input type="file" id="cam" accept="image/*" capture="environment"><label class="pick go" for="cam">📷 사진 찍기</label>
+  <div style="height:8px"></div>
+  <input type="file" id="file" accept="image/*"><label class="pick" for="file">🖼 갤러리에서 선택</label>
+  <p>사진은 이 휴대폰 안에서만 처리되고 어디에도 전송되지 않습니다.</p>
+</section>
+
+<section id="edit" hidden>
+  <p>네 모서리의 점을 종이 끝에 맞춰 주세요.</p>
+  <canvas id="crop"></canvas>
+  <div class="row"><button id="cancel">취소</button><button id="full">전체 선택</button><button id="rot">⟳ 회전</button></div>
+  <button class="go" id="scan">스캔하기</button>
+</section>
+
+<section id="result" hidden>
+  <canvas id="out"></canvas>
+  <div class="row" id="modes">
+    <button data-m="color">선명 컬러</button><button data-m="gray">흑백</button><button data-m="bw">진한 흑백</button><button data-m="none">원본</button>
+  </div>
+  <div class="row"><button id="back">모서리 수정</button><button class="go" id="add">페이지 추가</button></div>
+</section>
+
+<section id="saved" hidden>
+  <p id="count"></p>
+  <div id="pages"></div>
+  <div class="row"><button class="go" id="pdf">PDF 저장</button><button id="jpg">JPG 저장</button></div>
+</section>
+<p id="msg" role="status"></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
+const ctxOf = c => c.getContext('2d', {willReadFrequently: true});
+let src, pts, warped, mode = 'color', pages = [], drag = -1;
+
+function show(id) {
+  for (const s of ['start', 'edit', 'result']) $(s).hidden = s !== id;
+  $('msg').textContent = '';
+  saved();
+}
+
+// 저장 버튼은 결과 화면(첫 스캔)부터, 또는 모아 둔 페이지가 있으면 보인다
+function saved() {
+  const now = !$('result').hidden;
+  $('saved').hidden = !$('edit').hidden || (!now && !pages.length);
+  $('count').textContent = !pages.length ? '' : `저장할 문서 ${pages.length + now}쪽` + (now ? ' (지금 화면 포함)' : '');
+}
+
+async function load(input) {
+  const f = input.files[0];
+  input.value = '';
+  if (f) loadBlob(f);
+}
+async function loadBlob(f) {
+  try {
+    const img = await createImageBitmap(f, {imageOrientation: 'from-image'});
+    const k = Math.min(1, 2600 / Math.max(img.width, img.height));
+    src = canvas(Math.round(img.width * k), Math.round(img.height * k));
+    ctxOf(src).drawImage(img, 0, 0, src.width, src.height);
+  } catch { $('msg').textContent = '이 파일은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.'; return; }
+  pts = detect(src);
+  show('edit'); drawCrop();
+}
+
+const allCorners = () => [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]];
+
+// 종이 = 밝고 색이 옅은 가장 큰 덩어리
+// 단순화: 배경도 흰색이거나 모서리가 가려지면 틀릴 수 있음 → 점을 직접 끌거나, 윤곽선 검출로 확장
+function detect(c) {
+  const k = 400 / Math.max(c.width, c.height);
+  const w = Math.round(c.width * k), h = Math.round(c.height * k), s = canvas(w, h), x = ctxOf(s);
+  x.filter = 'blur(1px)'; x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, v = new Uint8Array(w * h), hist = new Array(256).fill(0);
+  for (let i = 0; i < w * h; i++) hist[v[i] = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])]++;
+  // Otsu 임계값
+  let sum = 0, n = 0, s0 = 0, best = 0, th = 127;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  for (let t = 0; t < 256; t++) {
+    n += hist[t]; s0 += t * hist[t];
+    const m = w * h - n;
+    if (n && m) { const q = n * m * (s0 / n - (sum - s0) / m) ** 2; if (q > best) { best = q; th = t; } }
+  }
+  // 그림자 때문에 한 임계값으로는 네 모서리가 다 안 잡힌다.
+  // 여러 임계값(+사진 모서리)에서 모서리 후보를 모아, 네 변이 실제 경계를 가장 잘 따르는 조합을 고른다
+  const cand = [[[0, 0]], [[w - 1, 0]], [[w - 1, h - 1]], [[0, h - 1]]];
+  for (const t of [1, 0.8, 0.65, 0.5, 0.4]) {
+    const big = largest(v, w, h, th * t);
+    if (big.length < w * h * 0.15) continue;
+    // 좌상·우상·우하·좌하 = x±y 의 극값
+    [(a, b) => -a - b, (a, b) => a - b, (a, b) => a + b, (a, b) => b - a].forEach((f, i) => {
+      let m = -Infinity, at;
+      for (const p of big) { const a = p % w, b = p / w | 0; if (f(a, b) > m) { m = f(a, b); at = [a, b]; } }
+      cand[i].push(at);
+    });
+  }
+  let found, top = 0;
+  for (const p of cand[0]) for (const q of cand[1]) for (const r of cand[2]) for (const u of cand[3]) {
+    const quad = [p, q, r, u];
+    // 모서리 각이 직각에서 25° 넘게 벗어나면 종이가 아니라 그림자 선이다
+    if (quad.some((a, i) => {
+      const b = quad[(i + 1) % 4], z = quad[(i + 3) % 4], x = b[0] - a[0], y = b[1] - a[1], X = z[0] - a[0], Y = z[1] - a[1];
+      return Math.abs(x * X + y * Y) > 0.43 * Math.hypot(x, y) * Math.hypot(X, Y);
+    })) continue;
+    const area = Math.abs(quad.reduce((s, a, i) => s + a[0] * quad[(i + 1) % 4][1] - quad[(i + 1) % 4][0] * a[1], 0)) / 2;
+    const score = area * quad.reduce((s, a, i) => s * support(v, w, h, a, quad[(i + 1) % 4]), 1);
+    if (score > top) { top = score; found = quad; }
+  }
+  return found.map(([a, b]) => [a / k, b / k]);
+}
+
+// 변 위의 점 중 안쪽이 바깥보다 밝은 비율 (사진 가장자리는 0.55로 친다)
+function support(v, w, h, [x, y], [X, Y]) {
+  const len = Math.hypot(X - x, Y - y) || 1, nx = (Y - y) / len, ny = (x - X) / len;
+  let sum = 0;
+  for (let j = 1; j < 40; j++) {
+    const a = x + (X - x) * j / 40, b = y + (Y - y) * j / 40;
+    const at = d => { const c = Math.round(a + nx * d), r = Math.round(b + ny * d); return c < 0 || r < 0 || c >= w || r >= h ? null : v[r * w + c]; };
+    const out = at(4), inn = at(-4);
+    sum += out === null || inn === null ? 0.55 : inn > out * 1.15 + 5 ? 1 : 0;
+  }
+  return sum / 39;
+}
+
+// th 보다 밝은 가장 큰 덩어리
+function largest(v, w, h, th) {
+  const seen = new Uint8Array(w * h);
+  let big = [];
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] || v[i] <= th) continue;
+    const q = [i]; seen[i] = 1;
+    for (let j = 0; j < q.length; j++) {
+      const p = q[j], px = p % w;
+      for (const r of [px && p - 1, px < w - 1 && p + 1, p - w, p + w])
+        if (r !== false && r >= 0 && r < w * h && !seen[r] && v[r] > th) { seen[r] = 1; q.push(r); }
+    }
+    if (q.length > big.length) big = q;
+  }
+  return big;
+}
+
+function drawCrop() {
+  const c = $('crop'), x = ctxOf(c);
+  c.width = src.width; c.height = src.height;
+  x.drawImage(src, 0, 0);
+  const r = 11 * c.width / (c.getBoundingClientRect().width || c.width);
+  x.strokeStyle = '#12d69f'; x.fillStyle = '#12d69f66'; x.lineWidth = r / 4;
+  x.beginPath(); pts.forEach(p => x.lineTo(...p)); x.closePath(); x.stroke();
+  for (const p of pts) { x.beginPath(); x.arc(...p, r, 0, 7); x.fill(); x.stroke(); }
+}
+
+const pos = e => {
+  const c = $('crop'), b = c.getBoundingClientRect();
+  return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height];
+};
+$('crop').onpointerdown = e => {
+  const p = pos(e), d = pts.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]));
+  drag = d.indexOf(Math.min(...d));
+  $('crop').setPointerCapture(e.pointerId);
+};
+$('crop').onpointermove = e => {
+  if (drag < 0) return;
+  const [a, b] = pos(e);
+  pts[drag] = [Math.max(0, Math.min(src.width, a)), Math.max(0, Math.min(src.height, b))];
+  drawCrop();
+};
+$('crop').onpointerup = $('crop').onpointercancel = () => drag = -1;
+
+// 원근 보정: 결과 사각형 → 원본 사각형 호모그래피를 풀고 픽셀을 보간해 가져온다
+function warp(c, q) {
+  const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const W = Math.max(2, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2]))));
+  const H = Math.max(2, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2]))));
+  const A = [[0, 0], [W, 0], [W, H], [0, H]].flatMap(([x, y], i) => {
+    const [u, v] = q[i];
+    return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]];
+  });
+  for (let i = 0; i < 8; i++) {
+    let m = i;
+    for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    [A[i], A[m]] = [A[m], A[i]];
+    for (let r = 0; r < 8; r++) if (r !== i) {
+      const f = A[r][i] / A[i][i];
+      for (let j = i; j < 9; j++) A[r][j] -= f * A[i][j];
+    }
+  }
+  const [a, b, cc, d, e, f, g, h] = A.map((r, i) => r[8] / r[i]);
+  const s = ctxOf(c).getImageData(0, 0, c.width, c.height).data, sw = c.width, sh = c.height;
+  const o = canvas(W, H), img = ctxOf(o).createImageData(W, H), t = img.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const z = g * x + h * y + 1;
+    const u = Math.max(0, Math.min(sw - 1.001, (a * x + b * y + cc) / z));
+    const v = Math.max(0, Math.min(sh - 1.001, (d * x + e * y + f) / z));
+    const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, p = (y0 * sw + x0) * 4, n = p + sw * 4;
+    for (let k = 0; k < 3; k++)
+      t[i + k] = (s[p + k] * (1 - fx) + s[p + 4 + k] * fx) * (1 - fy) + (s[n + k] * (1 - fx) + s[n + 4 + k] * fx) * fy;
+    t[i + 3] = 255;
+  }
+  ctxOf(o).putImageData(img, 0, 0);
+  return o;
+}
+
+// 가로·세로 최댓값(또는 최솟값) 필터
+function morph(data, w, h, r, pick) {
+  for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    const from = data.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let ch = 0; ch < 3; ch++) {
+      let m = from[(y * w + x) * 4 + ch];
+      for (let j = -r; j <= r; j++) {
+        const u = x + j * dx, v = y + j * dy;
+        if (u >= 0 && v >= 0 && u < w && v < h) m = pick(m, from[(v * w + u) * 4 + ch]);
+      }
+      data[(y * w + x) * 4 + ch] = m;
+    }
+  }
+}
+
+// 그림자 제거: 닫힘 연산(최댓값→최솟값)으로 글씨만 지운 종이 밝기를 구해 원본을 나눈다.
+// 닫힘은 그림자의 또렷한 경계를 뭉개지 않는다
+function enhance(c, mode) {
+  const W = c.width, H = c.height, o = canvas(W, H), x = ctxOf(o);
+  x.drawImage(c, 0, 0);
+  if (mode === 'none') return o;
+  const k = Math.min(1, 900 / Math.max(W, H)), w = Math.ceil(W * k), h = Math.ceil(H * k);
+  const s = canvas(w, h); ctxOf(s).drawImage(c, 0, 0, w, h);
+  const m = ctxOf(s).getImageData(0, 0, w, h);
+  morph(m.data, w, h, 7, Math.max);
+  morph(m.data, w, h, 7, Math.min);
+  ctxOf(s).putImageData(m, 0, 0);
+  const bg = canvas(W, H), bx = ctxOf(bg);
+  bx.drawImage(s, 0, 0, W, H);
+  bx.filter = `blur(${Math.max(1, Math.round(1 / k))}px)`;
+  bx.drawImage(s, 0, 0, W, H);
+  const img = x.getImageData(0, 0, W, H), d = img.data, b = bx.getImageData(0, 0, W, H).data;
+  const level = (v, lo, hi) => Math.max(0, Math.min(255, (v - lo) * 255 / (hi - lo)));
+  for (let i = 0; i < d.length; i += 4) {
+    const r = [0, 1, 2].map(ch => d[i + ch] * 255 / Math.max(1, b[i + ch]));
+    const g = 0.3 * r[0] + 0.59 * r[1] + 0.11 * r[2];
+    if (0.3 * b[i] + 0.59 * b[i + 1] + 0.11 * b[i + 2] < 35) { d[i] = d[i + 1] = d[i + 2] = 255; continue; }
+    for (let ch = 0; ch < 3; ch++)
+      d[i + ch] = mode === 'color' ? level(r[ch], 70, 232) : mode === 'gray' ? level(g, 70, 232) : level(g, 165, 215);
+  }
+  x.putImageData(img, 0, 0);
+  return o;
+}
+
+function render() {
+  const e = enhance(warped, mode), c = $('out');
+  c.width = e.width; c.height = e.height;
+  ctxOf(c).drawImage(e, 0, 0);
+  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.m === mode);
+}
+
+function busy(fn) { $('msg').textContent = '처리 중…'; setTimeout(() => { fn(); }, 30); }
+
+function list() {
+  saved();
+  $('pages').replaceChildren(...pages.map((p, i) => {
+    const f = document.createElement('figure');
+    const img = Object.assign(new Image(), {src: p.url, alt: `${i + 1}쪽`});
+    const del = Object.assign(document.createElement('button'), {textContent: '삭제'});
+    del.onclick = () => { pages.splice(i, 1); list(); };
+    f.append(img, del);
+    return f;
+  }));
+}
+
+const jpegPage = c => ({url: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height});
+
+// JPEG를 그대로 담는 최소 PDF (A4 폭 기준)
+function makePdf(list) {
+  const parts = [], offs = [];
+  let len = 0;
+  const put = s => { const b = typeof s === 'string' ? Uint8Array.from(s, ch => ch.charCodeAt(0)) : s; parts.push(b); len += b.length; };
+  const obj = (body, stream) => {
+    offs.push(len); put(`${offs.length} 0 obj\n${body}\n`);
+    if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); }
+    put('endobj\n');
+  };
+  put('%PDF-1.4\n');
+  obj('<</Type/Catalog/Pages 2 0 R>>');
+  obj(`<</Type/Pages/Count ${list.length}/Kids[${list.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
+  list.forEach((p, i) => {
+    const n = 3 + i * 3, W = 595, H = Math.round(595 * p.h / p.w);
+    const jpg = Uint8Array.from(atob(p.url.split(',')[1]), ch => ch.charCodeAt(0));
+    const draw = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
+    obj(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Contents ${n + 1} 0 R/Resources<</XObject<</I ${n + 2} 0 R>>>>>>`);
+    obj(`<</Length ${draw.length}>>`, draw);
+    obj(`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`, jpg);
+  });
+  const xref = len;
+  put(`xref\n0 ${offs.length + 1}\n0000000000 65535 f \n${offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}`);
+  put(`trailer\n<</Size ${offs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+
+// claude.ai 안에서는 downloads 기능으로, 파일로 직접 열면 일반 다운로드로 저장
+const downloads = window.claude?.use?.('downloads');
+async function save(blob, filename) {
+  try {
+    const d = await downloads;
+    if (d) await d.save({filename, data: blob});
+    else if (window.claude) throw new Error('unavailable');
+    else {
+      const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: filename});
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    $('msg').textContent = `${filename} 저장을 요청했습니다.`;
+  } catch (e) {
+    $('msg').textContent = e.code === 'declined' ? '저장을 취소했습니다.' : '여기서는 저장할 수 없습니다. 휴대폰 브라우저(Chrome)에서 열어 다시 시도해 주세요.';
+  }
+}
+const stamp = () => new Date().toLocaleString('sv').replace(/\D/g, '');
+
+$('cam').onchange = e => load(e.target);
+// 뽀샤캠 '스캔' 모드에서 찍은 사진을 받아 바로 연다 (같은 주소의 기기 저장소 사용)
+(async () => {
+  if (new URLSearchParams(location.search).get('from') !== 'cam') return;
+  const db = await new Promise(res => { try { const r = indexedDB.open('ppossha_scan', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+  if (!db) return;
+  const blob = await new Promise(res => { const q = db.transaction('img').objectStore('img').get('last'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+  db.transaction('img', 'readwrite').objectStore('img').delete('last');
+  history.replaceState(null, '', location.pathname);
+  if (blob) loadBlob(blob);
+})();
+$('file').onchange = e => load(e.target);
+$('cancel').onclick = () => show('start');
+$('full').onclick = () => { pts = allCorners(); drawCrop(); };
+$('rot').onclick = () => {
+  const c = canvas(src.height, src.width), x = ctxOf(c), H = src.height;
+  x.translate(H, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0);
+  pts = [3, 0, 1, 2].map(i => [H - pts[i][1], pts[i][0]]);
+  src = c; drawCrop();
+};
+$('scan').onclick = () => busy(() => { warped = warp(src, pts); show('result'); render(); });
+$('modes').onclick = e => { const m = e.target.dataset.m; if (m) busy(() => { mode = m; render(); $('msg').textContent = ''; }); };
+$('back').onclick = () => { show('edit'); drawCrop(); };
+$('add').onclick = () => { pages.push(jpegPage($('out'))); list(); show('start'); };
+// 결과 화면에 아직 추가하지 않은 스캔이 있으면 함께 저장한다
+const all = () => $('result').hidden ? pages : [...pages, jpegPage($('out'))];
+$('pdf').onclick = () => save(makePdf(all()), `scan_${stamp()}.pdf`);
+$('jpg').onclick = () => {
+  const p = all().at(-1);
+  save(new Blob([Uint8Array.from(atob(p.url.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'}), `scan_${stamp()}.jpg`);
+};
+</script>
+</body>
+</html>

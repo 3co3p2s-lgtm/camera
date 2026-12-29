@@ -33,6 +33,8 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-sys
 #zoomLbl{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:5px 12px;border-radius:14px;font-size:13px;font-weight:700}
 #recDot{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#e53935;padding:5px 12px;border-radius:14px;font-size:14px;font-weight:700}
 #bShot.video{background:#e53935}
+#bShot.scan{background:#12a67e}
+#app.scanMode #panel,#app.scanMode #fOver,#app.scanMode #bCompare{display:none!important}
 #bShot.rec{border-radius:22px;background:#e53935;box-shadow:inset 0 0 0 18px #0d0d0d}
 #menu{position:absolute;top:56px;right:10px;background:#1c1c1c;border-radius:14px;padding:6px;z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.5);min-width:190px}
 #menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:#fff;font-size:14px;padding:11px 12px;border-radius:10px}
@@ -185,6 +187,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
       <button data-m="photo" class="on">사진</button>
       <button data-m="four">네컷</button>
       <button data-m="video">동영상</button>
+      <button data-m="scan">스캔</button>
     </div>
     <div id="ctrl">
       <button class="side" id="bCompare">원본</button>
@@ -501,7 +504,7 @@ function render(L, vw, vh, mirror){
   gl.uniform2f(U.uRes, vw, vh);
   gl.uniform2f(U.uOff, crop.ox, crop.oy); gl.uniform2f(U.uSc, crop.sx, crop.sy);
   gl.uniform1f(U.uMir, mirror ? 1 : 0);
-  gl.uniform1f(U.uOrig, orig);
+  gl.uniform1f(U.uOrig, (orig || (mode === 'cam' && S.shotMode === 'scan')) ? 1 : 0);  // 스캔 모드는 보정 없이 보여줌
   gl.uniform1f(U.uFace, L ? 1 : 0);
   if(L){
     const Q = i => [L[i].x*vw, L[i].y*vh];
@@ -667,6 +670,8 @@ function setModeUI(){
   $('palmDot').classList.toggle('hid', ed || !S.palm);
   const b = $('bShot'); b.textContent = ed ? '저장' : ''; b.classList.toggle('four', !ed && S.shotMode === 'four');
   b.classList.toggle('video', !ed && S.shotMode === 'video');
+  b.classList.toggle('scan', !ed && S.shotMode === 'scan');
+  { const sc = !ed && S.shotMode === 'scan'; if($('app').classList.contains('scanMode') !== sc){ $('app').classList.toggle('scanMode', sc); setTimeout(layout, 0); } }
   $('ring').style.display = (!ed && S.light >= 2) ? 'block' : 'none';
 }
 
@@ -871,6 +876,8 @@ document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
   setModeUI();
   if(S.shotMode === 'four') toast('네컷: 3초 간격으로 4장 찍어요', 2000);
   if(S.shotMode === 'video') toast('동영상: 누르면 녹화, 다시 누르면 끝 (최대 60초)', 2200);
+  if(S.shotMode === 'scan'){ toast('스캔: 문서를 찍으면 반듯하게 펴서 PDF·JPG로 저장해요', 2400);
+    if(S.facing === 'user'){ S.facing = 'environment'; save(); smLm = null; lm = null; startCam(); } }
 });
 document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === S.shotMode));
 
@@ -907,6 +914,23 @@ function snapCanvas(){
   requestAnimationFrame(() => { fl.style.transition = 'opacity .3s'; fl.style.opacity = 0; });
   return c;
 }
+/* ---------- 스캔: 보정 없이 원본으로 찍어 문서 스캐너로 넘김 ---------- */
+async function scanShot(){
+  await countdown(S.timer);
+  const off = await flashOn();
+  let blob = null;
+  try { if(typeof ImageCapture !== 'undefined') blob = await new ImageCapture(stream.getVideoTracks()[0]).takePhoto(); } catch(e) { blob = null; }
+  if(!blob){ const c = document.createElement('canvas'); c.width = vid.videoWidth; c.height = vid.videoHeight;
+    c.getContext('2d').drawImage(vid, 0, 0); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95)); }
+  snapFlash(); await off();
+  if(!blob){ toast('촬영에 실패했어요'); return; }
+  try {
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('ppossha_scan', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    await new Promise((res, rej) => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(blob, 'last'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    location.href = './scan/?from=cam';
+  } catch(e) { toast('스캐너로 넘기지 못했어요'); }
+}
 async function shoot(byPalm){
   if(busy) return;
   if(mode === 'edit'){
@@ -915,6 +939,7 @@ async function shoot(byPalm){
     return;
   }
   if(vid.readyState < 2) return;
+  if(S.shotMode === 'scan'){ if(!busy){ busy = true; try { await scanShot(); } finally { busy = false; $('count').textContent = ''; } } return; }
   if(S.shotMode === 'video'){ if(rec) stopRec(); else if(!busy){ busy = true; try { await countdown(byPalm ? Math.max(3, S.timer) : S.timer); await startRec(); } finally { busy = false; $('count').textContent = ''; } } return; }
   busy = true;
   try {
