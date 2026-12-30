@@ -362,9 +362,21 @@ function makePdf(list) {
   return new Blob(parts, {type: 'application/pdf'});
 }
 
+// 설치형 앱(android-app 브랜치)에서 열렸을 때: 사진을 조각내어 앱에 넘기면 갤러리에 저장(·공유)
+const APP = window.PposhaApp;
+async function appSave(blob, name, share) {
+  const id = APP.begin(name, blob.type); if (id < 0) return false;
+  for (let i = 0, n = 3 * 262144; i < blob.size; i += n) {
+    const u = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob.slice(i, i + n)); });
+    if (!APP.append(id, u.slice(u.indexOf(',') + 1))) return false;
+  }
+  return APP.finish(id, !!share);
+}
+
 // claude.ai 안에서는 downloads 기능으로, 파일로 직접 열면 일반 다운로드로 저장
 const downloads = window.claude?.use?.('downloads');
 async function save(blob, filename) {
+  if (APP) { $('msg').textContent = await appSave(blob, filename).catch(() => false) ? (filename.endsWith('pdf') ? '다운로드 폴더에 저장했습니다: ' + filename : '갤러리에 저장했습니다.') : '저장에 실패했습니다. 다시 눌러 주세요.'; return; }
   try {
     const d = await downloads;
     if (d) await d.save({filename, data: blob});

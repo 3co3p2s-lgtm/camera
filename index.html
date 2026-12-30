@@ -288,11 +288,22 @@ const GEST_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_reco
 
 const SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
-const VER = '2.1';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
+const VER = '2.2';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
 const $ = id => document.getElementById(id);
 document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + VER);
 const vid = $('vid'), cv = $('gl'), mcv = $('mask');
 const mctx = mcv.getContext('2d');
+
+// 설치형 앱(android-app 브랜치)에서 열렸을 때: 사진을 조각내어 앱에 넘기면 갤러리에 저장(·공유)
+const APP = window.PposhaApp;
+async function appSave(blob, name, share) {
+  const id = APP.begin(name, blob.type); if (id < 0) return false;
+  for (let i = 0, n = 3 * 262144; i < blob.size; i += n) {
+    const u = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob.slice(i, i + n)); });
+    if (!APP.append(id, u.slice(u.indexOf(',') + 1))) return false;
+  }
+  return APP.finish(id, !!share);
+}
 
 /* ---------- 얼굴 랜드마크 인덱스 (MediaPipe Face Mesh) ---------- */
 const OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
@@ -670,7 +681,7 @@ async function startCam(){
   try {
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:S.facing, width:{ideal:1920}, height:{ideal:1080}}, audio:false});
   } catch(e) {
-    $('loadTxt').innerHTML = '카메라를 열 수 없어요 (' + e.name + ')<br><br>주소창 왼쪽 자물쇠 → 권한 → 카메라 허용 후 새로고침해 주세요.<br><br>🖼 사진 편집은 카메라 없이도 쓸 수 있어요.';
+    $('loadTxt').innerHTML = '카메라를 열 수 없어요 (' + e.name + ')<br><br>' + (APP ? '폰 설정 → 애플리케이션 → 뽀샤캠 → 권한에서 카메라를 허용한 뒤 다시 열어 주세요.' : '주소창 왼쪽 자물쇠 → 권한 → 카메라 허용 후 새로고침해 주세요.') + '<br><br>🖼 사진 편집은 카메라 없이도 쓸 수 있어요.';
     return false;
   }
   vid.srcObject = stream;
@@ -1500,16 +1511,29 @@ $('fourText').oninput = e => { S.fourText = e.target.value; save(); clearTimeout
 const fname = () => { const d = new Date(), z = n => String(n).padStart(2,'0');
   return `ppossha_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.` + (lastIsVideo ? (lastVidType.includes('mp4') ? 'mp4' : 'webm') : 'jpg'); };
 $('pvClose').onclick = () => { $('preview').hidden = true; $('pvVid').pause(); };
-$('pvSave').onclick = () => {
+$('pvSave').onclick = async () => {
+  if(APP){ const ok = await appSave(lastBlob, fname()).catch(() => false);
+    if(!ok){ toast('저장에 실패했어요. 다시 눌러 주세요', 2500); return; }
+    if(mode === 'edit') edSaved = true; toast('갤러리에 저장했어요', 2000); $('preview').hidden = true; $('pvVid').pause(); return; }
   const a = document.createElement('a'); a.href = lastUrl; a.download = fname(); document.body.appendChild(a); a.click(); a.remove(); if(mode === 'edit') edSaved = true;
   toast('저장했어요 (다운로드 폴더 · 갤러리)', 2000); $('preview').hidden = true; $('pvVid').pause();
 };
 $('pvShare').onclick = async () => {
+  if(APP){ if(!await appSave(lastBlob, fname(), true).catch(() => false)) toast('공유하지 못했어요'); else if(mode === 'edit') edSaved = true; return; }
   try {
     const file = new File([lastBlob], fname(), {type: lastIsVideo ? lastVidType : 'image/jpeg'});
     if(navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file]});
     else toast('이 브라우저는 공유를 지원하지 않아요');
   } catch(e) {}
+};
+
+// 설치형 앱의 뒤로 가기: 열려 있는 것부터 닫음
+window.appBack = () => {
+  if(!$('menu').classList.contains('hid')){ $('menu').classList.add('hid'); return true; }
+  if(!$('preview').hidden){ $('pvClose').click(); return true; }
+  if(rec){ stopRec(); return true; }
+  if(mode === 'edit'){ exitEdit(); return true; }
+  return false;
 };
 
 /* ---------- 연인 캘린더로 보내기 (같은 주소라 기기 저장소를 함께 씀) ---------- */
