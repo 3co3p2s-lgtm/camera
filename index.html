@@ -147,6 +147,7 @@ video,#mask,#fileIn{position:absolute;width:1px;height:1px;opacity:0;pointer-eve
     <div id="menu" class="hid">
       <button id="mPalm">✋ 손바닥 셔터 <b>끔</b></button>
       <button id="mRemote">리모컨 확인</button>
+      <button id="mApp">리모컨용 앱 설치</button>
       <button id="mNew">최신 버전 확인 <b class="ver"></b></button>
       <button id="mHD">HD 고화질 촬영 <b>끔</b></button>
     </div>
@@ -288,7 +289,7 @@ const GEST_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_reco
 
 const SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
-const VER = '2.2';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
+const VER = '2.3';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
 const $ = id => document.getElementById(id);
 document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + VER);
 const vid = $('vid'), cv = $('gl'), mcv = $('mask');
@@ -1302,9 +1303,10 @@ window.addEventListener('keydown', e => {
   shoot(false);
 }, true);
 window.addEventListener('keyup', e => { if((e.key === 'Enter' || e.key === ' ') && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); }, true);
+$('mApp').classList.toggle('hid', !!APP); $('mApp').onclick = () => { location.href = './app/'; };
 $('mRemote').onclick = () => { $('menu').classList.add('hid'); clearTimeout(remoteTest);
   toast('지금 리모컨 버튼을 눌러 보세요 (10초)', 10000);
-  remoteTest = setTimeout(() => { remoteTest = 0; toast('❌ 신호가 앱까지 안 들어와요', 5000); }, 10000); };
+  remoteTest = setTimeout(() => { remoteTest = 0; toast(APP ? '❌ 신호가 안 들어와요. 블루투스 연결을 확인해 주세요' : '❌ 신호가 안 들어와요. ⋯ → 리모컨용 앱 설치', 6000); }, 10000); };
 
 /* ---------- 플래시·조명 ---------- */
 // light: 0=끔, 1=플래시(찍는 순간), 2~4=조명(흰·웜·핑크 테두리)
