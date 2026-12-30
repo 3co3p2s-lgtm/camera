@@ -1,0 +1,17 @@
+import {execSync} from 'child_process'; import fs from 'fs';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)), sh=c=>execSync(c,{maxBuffer:1e8});
+const shot=n=>fs.writeFileSync(`out/${n}.png`,sh('adb exec-out screencap -p')), key=k=>sh('adb shell input keyevent '+k);
+async function ev(x){ const l=await (await fetch('http://localhost:9222/json')).json(), t=l.find(p=>p.type==='page'); const w=new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise((r,j)=>{w.onopen=r;w.onerror=j}); const p=new Promise(r=>w.onmessage=m=>r(JSON.parse(m.data))); w.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:x,awaitPromise:true,returnByValue:true}}));
+  const r=await p; w.close(); return r.result?.result?.value ?? JSON.stringify(r); }
+const $=i=>`document.getElementById('${i}')`, step=async(n,f)=>{try{console.log(n,'=>',await f())}catch(e){console.log(n,'ERR',e.message)}};
+await step('state',()=>ev(`JSON.stringify([location.href,navigator.userAgent,!!window.PposhaApp,${$('loadTxt')}.innerText,getComputedStyle(${$('loading')}).display,document.querySelector('#vid').videoWidth,document.querySelector('.ver').textContent,typeof ImageCapture])`));
+await step('volume up shoots',async()=>{key(24);await sleep(5000);shot('2-shot');return ev(`!${$('preview')}.hidden`)});
+await step('volume up again saves',async()=>{key(24);await sleep(4000);shot('3-saved');return ev(`JSON.stringify([${$('preview')}.hidden,${$('msg')}.textContent])`)});
+await step('volume down shoots, back closes',async()=>{key(25);await sleep(4000);const a=await ev(`!${$('preview')}.hidden`);key(4);await sleep(1500);return [a,await ev(`${$('preview')}.hidden`)]});
+await step('video',async()=>{await ev(`document.querySelector('[data-m=video]').click()`);await sleep(500);key(24);await sleep(6000);key(24);await sleep(4000);shot('4-video');const a=await ev(`!${$('preview')}.hidden`);key(24);await sleep(5000);return [a,await ev(`${$('msg')}.textContent`)]});
+await step('share',async()=>{await ev(`document.querySelector('[data-m=photo]').click()`);key(24);await sleep(4000);await ev(`${$('pvShare')}.click()`);await sleep(5000);shot('5-share');key(4);await sleep(1500);return 'ok'});
+await step('gallery picker',async()=>{key(4);await sleep(1000);sh('adb shell am start -n com.ppossha.cam/.MainActivity');await sleep(1500);const b=await ev(`(()=>{const r=${$('bGallery')}.getBoundingClientRect();return JSON.stringify([(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio])})()`);const [x,y]=JSON.parse(b);sh(`adb shell input tap ${x} ${y+60}`);await sleep(5000);shot('6-pick');const f=sh('adb shell dumpsys activity activities').toString().match(/topResumedActivity.*/)?.[0];key(4);await sleep(1500);return f});
+await step('scan pdf',async()=>{await ev(`location.href='./scan/'`);await sleep(5000);await ev(`(async()=>{const c=document.createElement('canvas');c.width=600;c.height=800;const x=c.getContext('2d');x.fillStyle='#333';x.fillRect(0,0,600,800);x.fillStyle='#fff';x.fillRect(60,60,480,680);x.fillStyle='#000';x.font='40px sans-serif';x.fillText('TEST',200,300);await loadBlob(await new Promise(r=>c.toBlob(r)))})()`);await sleep(4000);await ev(`${$('pdf')}.click()`);await sleep(3000);shot('7-scan');const m=await ev(`${$('msg')}.textContent`);key(4);await sleep(4000);return [m,await ev('location.href')]});
+await step('back at home exits',async()=>{key(4);await sleep(2000);return sh('adb shell dumpsys activity activities').toString().match(/topResumedActivity.*/)?.[0]});
+process.exit(0);

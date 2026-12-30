@@ -1,0 +1,36 @@
+name: 뽀샤캠 앱 빌드
+on: {push: {branches: [android-app]}}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: build
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null || true
+          ./build.sh unsigned.apk; ./build.sh debug0.apk debug
+          keytool -genkeypair -keystore t.jks -storepass testtest -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=test
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/3[4-6]* | sort -V | tail -1)
+          "$BT/apksigner" sign --ks t.jks --ks-pass pass:testtest --out debug.apk debug0.apk; ls -la *.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: unsigned.apk}
+      - name: kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: ./test/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: test, path: out}
