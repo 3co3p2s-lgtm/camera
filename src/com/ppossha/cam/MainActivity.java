@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
       }
     });
     setContentView(web);
+    web.setFocusableInTouchMode(true); web.requestFocus();   // 포커스가 없으면 첫 Enter를 안드로이드가 삼킴
     if (has(Manifest.permission.CAMERA) && has(Manifest.permission.RECORD_AUDIO)) web.loadUrl(HOME);
     else requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 1);
   }
@@ -107,7 +108,7 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); web.requestFocus(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
   static ContentValues values(String name, String mime) {
