@@ -16,7 +16,7 @@ await step('volume up shoots',async()=>{await sleep(2000);key(24);const r=await 
 await step('volume up again saves',async()=>{key(24);const r=await until(shut);await sleep(700);shot('3-saved');return [r,await ev(`${$('msg')}.textContent`)]});
 await step('volume down shoots',async()=>{await sleep(1500);key(25);return until(open)});
 await step('back closes preview',async()=>{key(4);return until(shut)});
-await step('remote Enter shoots',async()=>{await sleep(1500);key(66);const r=await until(open);key(4);return [r,await until(shut)]});
+await step('remote Enter shoots',async()=>{await sleep(1500);key(66);const r=await until(open);if(r)key(4);return [r,await until(shut)]});
 await step('video',async()=>{await ev(`document.querySelector('[data-m=video]').click()`);await sleep(1000);key(24);await until(`${$('bShot')}.classList.contains('rec')`);await sleep(5000);key(24);const a=await until(open);await sleep(1500);shot('4-video');key(24);const c=await until(shut,40000);return [a,c,await ev(`${$('msg')}.textContent`)]});
 await step('share',async()=>{await ev(`document.querySelector('[data-m=photo]').click()`);await sleep(1500);key(24);await until(open);await ev(`${$('pvShare')}.click()`);await sleep(6000);shot('5-share');key(4);await sleep(2500);key(4);return until(shut)});
 await step('gallery picker',async()=>{const [x,y]=JSON.parse(await ev(`(()=>{const r=${$('bGallery')}.getBoundingClientRect();return JSON.stringify([(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio])})()`));sh(`adb shell input tap ${Math.round(x)} ${Math.round(y+63)}`);await sleep(6000);shot('6-pick');const f=sh('adb shell dumpsys activity activities').toString().match(/topResumedActivity.*/)?.[0];key(4);await sleep(2500);return f});

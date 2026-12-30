@@ -88,12 +88,12 @@ public class MainActivity extends Activity {
 
   boolean atHome() { String u = web.getUrl(); return u != null && u.startsWith("https://") && "/camera/".equals(Uri.parse(u).getPath()); }
 
-  /** 블루투스 리모컨과 폰 옆 음량 버튼 = 셔터 (카메라 화면에서만, 음량은 바뀌지 않음) */
+  /** 블루투스 리모컨과 폰 옆 음량 버튼 = 셔터 (카메라 화면에서만, 음량은 바뀌지 않음). Enter를 보내는 리모컨도 받음 */
   @Override public boolean dispatchKeyEvent(KeyEvent e) {
     int k = e.getKeyCode();
-    if ((k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_CAMERA || k == KeyEvent.KEYCODE_HEADSETHOOK) && atHome()) {
+    if ((k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_CAMERA || k == KeyEvent.KEYCODE_HEADSETHOOK || k == KeyEvent.KEYCODE_ENTER) && atHome()) {
       if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0)
-        web.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{key:'AudioVolumeUp',cancelable:true}))", null);
+        web.evaluateJavascript("(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'" + (k == KeyEvent.KEYCODE_ENTER ? "Enter" : "AudioVolumeUp") + "',bubbles:true,cancelable:true}))", null);
       return true;
     }
     return super.dispatchKeyEvent(e);
