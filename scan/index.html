@@ -22,6 +22,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 input:focus-visible+.pick,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 canvas{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:6px}
 #crop{touch-action:none}
+#edit .row button{font-size:15px;padding:8px 2px}
 #modes button{font-size:14px;padding:8px 2px}
 #pages{display:flex;gap:8px;overflow-x:auto}
 #pages figure{margin:0;flex:none;width:92px;text-align:center}
@@ -41,9 +42,9 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:
 </section>
 
 <section id="edit" hidden>
-  <p>네 모서리의 점을 종이 끝에 맞춰 주세요.</p>
+  <p>점을 종이 끝에 맞춰 주세요. 통장처럼 접힌 종이는 <b>접힌 종이</b>를 켜고 가운데 두 점을 접힌 선에 맞춰 주세요.</p>
   <canvas id="crop"></canvas>
-  <div class="row"><button id="cancel">취소</button><button id="full">전체 선택</button><button id="rot">⟳ 회전</button></div>
+  <div class="row"><button id="cancel">취소</button><button id="full">전체</button><button id="fold">접힌 종이</button><button id="rot">⟳ 회전</button></div>
   <button class="go" id="scan">스캔하기</button>
 </section>
 
@@ -67,7 +68,7 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:0 auto;border-radius:
 const $ = id => document.getElementById(id);
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
 const ctxOf = c => c.getContext('2d', {willReadFrequently: true});
-let src, pts, warped, mode = 'color', pages = [], drag = -1;
+let src, pts, fold = null, warped, mode = 'color', pages = [], drag = -1;
 
 function show(id) {
   for (const s of ['start', 'edit', 'result']) $(s).hidden = s !== id;
@@ -92,11 +93,11 @@ async function loadBlob(f) {
     let img;
     try { img = await createImageBitmap(f, {imageOrientation: 'from-image'}); }
     catch { img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); }
-    const k = Math.min(1, 2600 / Math.max(img.width, img.height));
+    const k = Math.min(1, 3600 / Math.max(img.width, img.height));
     src = canvas(Math.round(img.width * k), Math.round(img.height * k));
     ctxOf(src).drawImage(img, 0, 0, src.width, src.height);
   } catch { $('msg').textContent = '이 파일은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.'; return; }
-  pts = detect(src);
+  detect(src);
   show('edit'); drawCrop();
   $('scan').click();   // 바로 스캔 결과까지 보여주고, 테두리가 안 맞을 때만 '모서리 수정'
 }
@@ -152,7 +153,135 @@ function detect(c) {
     const quad = [meet(l, t), meet(t, r), meet(r, b), meet(b, l)];
     if (quad.every(([a, c]) => a >= -w * 0.06 && c >= -h * 0.06 && a <= w * 1.06 && c <= h * 1.06)) tryQuad(quad);
   }
-  return found.map(([a, b]) => [Math.max(0, Math.min(c.width, a / k)), Math.max(0, Math.min(c.height, b / k))]);
+  // 접힌 종이(통장·펼친 책): 접힌 곳에서 꺾이는 옆선을 찾는다. 가로로 접힌 것과 세로로 접힌 것 중 더 잘 맞는 쪽
+  found = refine(c, found.map(p => p.map(a => a / k))).map(p => p.map(a => a * k));
+  const flip = p => [p[1], p[0]], vt = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let a = 0; a < w; a++) vt[a * h + y] = v[y * w + a];
+  const f0 = findFold(v, w, h, found), f1 = findFold(vt, h, w, [0, 3, 2, 1].map(i => flip(found[i])));
+  const up = p => p.map(a => a / k);
+  if (f0 && (!f1 || f0.gain >= f1.gain)) { pts = f0.q.map(up); fold = {v: 0, p: f0.p.map(up)}; }
+  else if (f1) { pts = [0, 3, 2, 1].map(i => up(flip(f1.q[i]))); fold = {v: 1, p: f1.p.map(p => up(flip(p)))}; }
+  else { pts = found.map(up); fold = null; }
+  if (!fold) return;
+  const rough = ring(); refineFold(c);
+  if (seam() < 0.015) return;
+  setRing(rough);
+  if (seam() > 0.015) { pts = found.map(up); fold = null; }   // 양쪽이 어긋나면 잘못 찾은 것: 한 장으로 편다
+}
+// 접힌 선 위의 같은 점이 양쪽 조각에서 얼마나 어긋나는지 (선 길이 대비). 진짜 접힌 종이면 0에 가깝다
+function seam() {
+  const [a, b] = parts().map(homography), v = fold.v;
+  const at = ([a, b, c, d, e, f, g, h], x, y) => [(a * x + b * y + c) / (g * x + h * y + 1), (d * x + e * y + f) / (g * x + h * y + 1)];
+  return Math.max(...[0.25, 0.5, 0.75].map(t => len(v ? at(a, 1, t) : at(a, t, 1), v ? at(b, 0, t) : at(b, t, 0)))) / len(...fold.p);
+}
+function parts() {
+  const [A, B, C, D] = pts, [P, Q] = fold ? fold.p : [];
+  return !fold ? [pts] : fold.v ? [[A, P, Q, D], [P, B, C, Q]] : [[A, B, Q, P], [P, Q, C, D]];
+}
+
+// 위·아래 선은 그대로 두고, 왼쪽·오른쪽 선이 중간에서 꺾이는 자리를 모두 대 보고 고른다
+function findFold(v, w, h, q) {
+  const on = (a, b, x) => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1);
+  const R = w * 0.13, step = 3, sides = [0, 1].map(right => {
+    const t = q[right ? 1 : 0], b = q[right ? 2 : 3], list = [];
+    const sup = (p, r) => right ? support(v, w, h, p, r) : support(v, w, h, r, p);
+    const T = [], B = [];
+    for (let d = -R; d <= R; d += step) {
+      const ok = x => x > -w * 0.08 && x < w * 1.08;
+      if (ok(t[0] + d)) T.push([t[0] + d, on(q[0], q[1], t[0] + d)]);
+      if (ok(b[0] + d)) B.push([b[0] + d, on(q[3], q[2], b[0] + d)]);
+    }
+    for (let g = 0.25; g < 0.76; g += 0.025) {
+      const y = t[1] + (b[1] - t[1]) * g, cx = t[0] + (b[0] - t[0]) * g;
+      let best = null;
+      for (let d = -R; d <= R; d += step) {
+        const p = [cx + d, y];
+        if (p[0] < 0 || p[0] > w) continue;
+        let a = 0, ta, e = 0, bb;
+        for (const x of T) { const s = sup(x, p); if (s > a) { a = s; ta = x; } }
+        if (a < 0.4) continue;
+        for (const x of B) { const s = sup(p, x); if (s > e) { e = s; bb = x; } }
+        const s = a * g + e * (1 - g);
+        if (e >= 0.4 && (!best || s > best.s)) best = {s, p, t: ta, b: bb, g, bend: (p[0] - ta[0] - (bb[0] - ta[0]) * (y - ta[1]) / (bb[1] - ta[1])) / w * (right ? -1 : 1)};
+      }
+      if (best) list.push(best);
+    }
+    return {list, base: sup(t, b)};
+  });
+  let win = null;
+  for (const l of sides[0].list) for (const r of sides[1].list) {
+    if (Math.abs(l.g - r.g) > 0.08) continue;
+    const gain = l.s + r.s - sides[0].base - sides[1].base - Math.abs(l.g - r.g);
+    if (!win || gain > win.gain) win = {gain, l, r};
+  }
+  if (!win) return null;
+  const {l, r, gain} = win, [m, M] = [l.bend, r.bend].map(Math.abs).sort((a, b) => a - b);
+  if (gain < 0.12 || M < 0.012 || (l.bend * r.bend < 0 && m > 0.008)) return null;
+  return {gain, q: [l.t, r.t, r.b, l.b], p: [l.p, r.p]};
+}
+
+// 큰 그림에서 변마다 밝기가 가장 크게 바뀌는 자리를 찾아 직선을 다시 맞춘다 → [점, 방향]
+function edgeMap(c) {
+  const k = Math.min(1, 1400 / Math.max(c.width, c.height)), w = Math.round(c.width * k), h = Math.round(c.height * k), s = canvas(w, h), x = ctxOf(s);
+  x.filter = 'blur(1px)'; x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  return {k, w, h, at: (a, b) => { a = Math.round(a); b = Math.round(b); if (a < 0 || b < 0 || a >= w || b >= h) return -1; const i = (b * w + a) * 4; return Math.min(d[i], d[i + 1], d[i + 2]); }};
+}
+function fitLine(m, A, B, reach) {
+  let [a, b] = [A, B].map(p => p.map(q => q * m.k));
+  for (const R of [reach, reach / 2]) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = uy, ny = -ux, hit = [];
+    for (let j = 2; j < 78; j++) {
+      const t = L * j / 80, x = a[0] + ux * t, y = a[1] + uy * t; let best = 12, at = null;
+      for (let o = -R; o <= R; o++) {
+        const g = o1 => m.at(x + nx * (o + o1), y + ny * (o + o1)), i1 = g(-2), i2 = g(-5), o1 = g(2), o2 = g(5);
+        if (Math.min(i1, i2, o1, o2) < 0) continue;
+        const e = (Math.min(i1, i2) - Math.max(o1, o2)) * (1 - 0.4 * Math.abs(o) / R);
+        if (e > best) { best = e; at = o; }
+      }
+      if (at !== null) hit.push([t, at]);
+    }
+    if (hit.length < 20) break;
+    // 튀는 점에 끌려가지 않게: 점 두 개로 만든 선 중 가장 많은 점이 붙는 선 → 그 점들로 최소제곱
+    let top = 0, keep = hit;
+    for (let i = 0; i < hit.length; i += 2) for (let j = i + 12; j < hit.length; j += 3) {
+      const sl = (hit[j][1] - hit[i][1]) / (hit[j][0] - hit[i][0]), c0 = hit[i][1] - sl * hit[i][0];
+      const near = hit.filter(p => Math.abs(p[1] - c0 - sl * p[0]) < 1.6);
+      if (near.length > top) { top = near.length; keep = near; }
+    }
+    if (top < 16) break;
+    const n = keep.length, mt = keep.reduce((q, p) => q + p[0], 0) / n, mo = keep.reduce((q, p) => q + p[1], 0) / n;
+    const sl = keep.reduce((q, p) => q + (p[0] - mt) * (p[1] - mo), 0) / keep.reduce((q, p) => q + (p[0] - mt) ** 2, 0), o = t => mo + sl * (t - mt);
+    [a, b] = [0, L].map(t => [a[0] + ux * t + nx * o(t), a[1] + uy * t + ny * o(t)]);
+  }
+  return [a, b].map(p => p.map(q => q / m.k));
+}
+const cross = ([a, b], [c, e]) => { const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = e[0] - c[0], y2 = e[1] - c[1], q = x1 * y2 - y1 * x2,
+  t = ((c[0] - a[0]) * y2 - (c[1] - a[1]) * x2) / q; return [a[0] + x1 * t, a[1] + y1 * t]; };
+const onEdge = (c, a, b) => [0, 1].some(i => { const M = i ? c.height : c.width; return (a[i] < 4 && b[i] < 4) || (a[i] > M - 4 && b[i] > M - 4); });
+function safe(c, now, old) { const M = Math.max(c.width, c.height); return now.map((p, i) => p.every(isFinite) && Math.hypot(p[0] - old[i][0], p[1] - old[i][1]) < M * 0.04 ? p : old[i]); }
+function refine(c, q) {
+  const m = edgeMap(c), S = q.map((p, i) => onEdge(c, p, q[(i + 1) % 4]) ? [p, q[(i + 1) % 4]] : fitLine(m, p, q[(i + 1) % 4], 10));
+  return safe(c, q.map((_, i) => cross(S[(i + 3) % 4], S[i])), q);
+}
+function refineFold(c) {
+  const m = edgeMap(c), at = fold.v ? [1, 4] : [2, 5], ax = fold.v ? 0 : 1, M = Math.max(c.width, c.height);
+  for (let n = 0; n < 5; n++) {   // 접힌 자리가 옮겨지면 옆선도 다시 맞춘다
+    const o = ring(), S = o.map((p, i) => onEdge(c, p, o[(i + 1) % 6]) ? [p, o[(i + 1) % 6]] : fitLine(m, p, o[(i + 1) % 6], n ? 6 : 12));
+    const q = safe(c, o.map((_, i) => cross(S[(i + 5) % 6], S[i])), o);
+    for (const i of at) {   // 접힌 점 = 위아래 옆선이 만나는 곳. 양 끝에서 너무 가까우면 버린다
+      const x = cross(S[i - 1], S[i]), a = o[i - 1][ax], b = o[(i + 1) % 6][ax], g = (x[ax] - a) / (b - a);
+      q[i] = g > 0.15 && g < 0.85 && Math.hypot(x[0] - o[i][0], x[1] - o[i][1]) < M * 0.2 ? x : o[i];
+    }
+    setRing(q);
+  }
+}
+// 접힌 종이의 여섯 점을 시계 방향으로. v:0 가로로 접힘(점은 왼쪽·오른쪽 변), v:1 세로로 접힘(점은 위·아래 변)
+const ring = () => !fold ? pts : fold.v ? [pts[0], fold.p[0], pts[1], pts[2], fold.p[1], pts[3]] : [pts[0], pts[1], fold.p[1], pts[2], pts[3], fold.p[0]];
+function setRing(r) {
+  if (!fold) pts = r;
+  else if (fold.v) { pts = [r[0], r[2], r[3], r[5]]; fold.p = [r[1], r[4]]; }
+  else { pts = [r[0], r[1], r[3], r[4]]; fold.p = [r[5], r[2]]; }
 }
 
 // 한 변(0 위, 1 오른쪽, 2 아래, 3 왼쪽)이 될 만한 직선 후보: 안쪽이 바깥보다 밝은 점이 많은 순
@@ -213,8 +342,9 @@ function drawCrop() {
   x.drawImage(src, 0, 0);
   const r = 11 * c.width / (c.getBoundingClientRect().width || c.width);
   x.strokeStyle = '#12d69f'; x.fillStyle = '#12d69f66'; x.lineWidth = r / 4;
-  x.beginPath(); pts.forEach(p => x.lineTo(...p)); x.closePath(); x.stroke();
-  for (const p of pts) { x.beginPath(); x.arc(...p, r, 0, 7); x.fill(); x.stroke(); }
+  x.beginPath(); ring().forEach(p => x.lineTo(...p)); x.closePath(); if (fold) { x.moveTo(...fold.p[0]); x.lineTo(...fold.p[1]); } x.stroke();
+  $('fold').classList.toggle('on', !!fold);
+  for (const q of ring()) { const p = [Math.max(0, Math.min(c.width, q[0])), Math.max(0, Math.min(c.height, q[1]))]; x.beginPath(); x.arc(...p, r, 0, 7); x.fill(); x.stroke(); }
 }
 
 const pos = e => {
@@ -222,24 +352,21 @@ const pos = e => {
   return [(e.clientX - b.left) * c.width / b.width, (e.clientY - b.top) * c.height / b.height];
 };
 $('crop').onpointerdown = e => {
-  const p = pos(e), d = pts.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]));
+  const p = pos(e), d = ring().map(q => Math.hypot(q[0] - p[0], q[1] - p[1]));
   drag = d.indexOf(Math.min(...d));
   $('crop').setPointerCapture(e.pointerId);
 };
 $('crop').onpointermove = e => {
   if (drag < 0) return;
   const [a, b] = pos(e);
-  pts[drag] = [Math.max(0, Math.min(src.width, a)), Math.max(0, Math.min(src.height, b))];
+  const o = ring().slice(); o[drag] = [Math.max(0, Math.min(src.width, a)), Math.max(0, Math.min(src.height, b))]; setRing(o);
   drawCrop();
 };
 $('crop').onpointerup = $('crop').onpointercancel = () => drag = -1;
 
-// 원근 보정: 결과 사각형 → 원본 사각형 호모그래피를 풀고 픽셀을 보간해 가져온다
-function warp(c, q) {
-  const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const W = Math.max(2, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2]))));
-  const H = Math.max(2, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2]))));
-  const A = [[0, 0], [W, 0], [W, H], [0, H]].flatMap(([x, y], i) => {
+// 정사각형(0~1) → 사진 속 사각형으로 가는 원근 변환
+function homography(q) {
+  const A = [[0, 0], [1, 0], [1, 1], [0, 1]].flatMap(([x, y], i) => {
     const [u, v] = q[i];
     return [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]];
   });
@@ -252,18 +379,43 @@ function warp(c, q) {
       for (let j = i; j < 9; j++) A[r][j] -= f * A[i][j];
     }
   }
-  const [a, b, cc, d, e, f, g, h] = A.map((r, i) => r[8] / r[i]);
+  return A.map((r, i) => r[8] / r[i]);
+}
+const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// 비스듬히 찍혀 짧아 보이는 만큼 되돌린 실제 가로/세로 비율 (휴대폰 기본 카메라 화각 기준)
+function ratio(q, [a, b, cx, d, e, cy, g, h]) {
+  const f = 0.69 * Math.max(src.width, src.height), X = src.width / 2, Y = src.height / 2;
+  const n = (x, y, z) => Math.hypot((x - X * z) / f, (y - Y * z) / f, z);
+  const seen = (len(q[0], q[1]) + len(q[3], q[2])) / (len(q[0], q[3]) + len(q[1], q[2]));
+  return Math.max(seen * 0.75, Math.min(seen * 1.33, n(a, d, g) / n(b, e, h)));
+}
+
+// 종이를 반듯하게 편다. 접힌 종이는 접힌 선 양쪽을 따로 펴서 이어 붙인다
+function warp(c) {
+  const [A, B, C, D] = pts, [P, Q] = fold ? fold.p : [], v = fold && fold.v;
+  const part = parts().map(q => { const m = homography(q); return {m, r: ratio(q, m)}; });
+  let W, H, cut;   // cut = 첫 조각의 크기
+  if (v) { H = Math.max(len(A, D), len(P, Q), len(B, C)); cut = H * part[0].r; W = cut + H * part[1].r; }
+  else { W = Math.max(len(A, B), len(D, C), fold ? len(P, Q) : 0); cut = W / part[0].r; H = cut + (fold ? W / part[1].r : 0); }
+  const a4 = Math.max(W, H) / Math.min(W, H) / 1.4142;   // A4에 아주 가까우면 A4로
+  if (Math.abs(a4 - 1) < 0.025) { const y = H > W ? a4 : 1 / a4; H /= y; if (!v) cut /= y; }
+  const z = Math.min(1, Math.sqrt(9e6 / (W * H)));
+  W = Math.max(2, Math.round(W * z)); H = Math.max(2, Math.round(H * z)); cut = Math.round(cut * z);
   const s = ctxOf(c).getImageData(0, 0, c.width, c.height).data, sw = c.width, sh = c.height;
   const o = canvas(W, H), img = ctxOf(o).createImageData(W, H), t = img.data;
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const z = g * x + h * y + 1;
-    const u = Math.max(0, Math.min(sw - 1.001, (a * x + b * y + cc) / z));
-    const v = Math.max(0, Math.min(sh - 1.001, (d * x + e * y + f) / z));
-    const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, p = (y0 * sw + x0) * 4, n = p + sw * 4;
-    for (let k = 0; k < 3; k++)
-      t[i + k] = (s[p + k] * (1 - fx) + s[p + 4 + k] * fx) * (1 - fy) + (s[n + k] * (1 - fx) + s[n + 4 + k] * fx) * fy;
-    t[i + 3] = 255;
-  }
+  part.forEach(({m: [a, b, cc, d, e, f, g, h]}, n) => {
+    const x0 = v && n ? cut : 0, y0 = !v && n ? cut : 0, x1 = v && !n ? cut : W, y1 = fold && !v && !n ? cut : H;
+    for (let y = y0; y < y1; y++) for (let x = x0, i = (y * W + x) * 4; x < x1; x++, i += 4) {
+      const X = (x + 0.5 - x0) / (x1 - x0), Y = (y + 0.5 - y0) / (y1 - y0), z = g * X + h * Y + 1;
+      const u0 = (a * X + b * Y + cc) / z - 0.5, w0 = (d * X + e * Y + f) / z - 0.5;
+      const u = Math.max(0, Math.min(sw - 1.001, u0)), w = Math.max(0, Math.min(sh - 1.001, w0));
+      const p0 = u | 0, q0 = w | 0, fx = u - p0, fy = w - q0, p = (q0 * sw + p0) * 4, q = p + sw * 4;
+      for (let k = 0; k < 3; k++)
+        t[i + k] = (s[p + k] * (1 - fx) + s[p + 4 + k] * fx) * (1 - fy) + (s[q + k] * (1 - fx) + s[q + 4 + k] * fx) * fy;
+      t[i + 3] = Math.abs(u - u0) + Math.abs(w - w0) > 2 ? 254 : 255;   // 254 = 사진 밖이라 내용이 없는 곳 (정리할 때 흰색으로)
+    }
+  });
   ctxOf(o).putImageData(img, 0, 0);
   return o;
 }
@@ -283,6 +435,29 @@ function morph(data, w, h, r, pick) {
   }
 }
 
+// 종이 끝에 남은 바닥: 가장자리에 길게 붙어 있는 어두운 띠만 고른다 (글씨나 표 선은 짧게 닿으므로 남는다)
+function rim(raw, bg, w, h) {
+  const out = new Uint8Array(w * h), D = Math.round(Math.max(w, h) * 0.02);
+  const dark = i => raw[i * 4] + 2 * raw[i * 4 + 1] + raw[i * 4 + 2] < 0.72 * (bg[i * 4] + 2 * bg[i * 4 + 1] + bg[i * 4 + 2]);
+  for (const [L, at] of [[w, (s, o) => o * w + s], [w, (s, o) => (h - 1 - o) * w + s], [h, (s, o) => s * w + o], [h, (s, o) => s * w + w - 1 - o]]) {
+    const deep = [];
+    for (let s = 0; s < L; s++) { let o = 0; while (o < D && (dark(at(s, o)) || (o < 2 && dark(at(s, o + 1))))) o++; deep.push(o); }
+    for (let s = 0; s < L;) {
+      let e = s, gap = 0; while (e < L && gap < 4) { gap = deep[e] ? 0 : gap + 1; e++; }
+      if (e - s > L * 0.05) for (let j = s; j < e; j++) for (let o = 0; deep[j] && o < deep[j] + 2; o++) out[at(j, o)] = 1;
+      s = e;
+    }
+  }
+  // 가장자리에서 이어진 새까만 덩어리(손가락·깊은 그림자)도 지운다
+  const lum = i => 0.3 * bg[i * 4] + 0.59 * bg[i * 4 + 1] + 0.11 * bg[i * 4 + 2], q = [];
+  const blob = [], add = i => { if (!out[i] && lum(i) < 38) { out[i] = 1; q.push(i); blob.push(i); } };
+  for (let a = 0; a < w; a++) { add(a); add((h - 1) * w + a); }
+  for (let b = 0; b < h; b++) { add(b * w); add(b * w + w - 1); }
+  while (q.length) { const i = q.pop(), a = i % w; if (a) add(i - 1); if (a < w - 1) add(i + 1); if (i >= w) add(i - w); if (i < w * (h - 1)) add(i + w); }
+  for (const i of blob) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const a = i % w + x, b = (i / w | 0) + y; if (a >= 0 && b >= 0 && a < w && b < h) out[b * w + a] = 1; }
+  return out;
+}
+
 // 그림자 제거: 닫힘 연산(최댓값→최솟값)으로 글씨만 지운 종이 밝기를 구해 원본을 나눈다.
 // 닫힘은 그림자의 또렷한 경계를 뭉개지 않는다
 function enhance(c, mode) {
@@ -291,22 +466,34 @@ function enhance(c, mode) {
   if (mode === 'none') return o;
   const k = Math.min(1, 900 / Math.max(W, H)), w = Math.ceil(W * k), h = Math.ceil(H * k);
   const s = canvas(w, h); ctxOf(s).drawImage(c, 0, 0, w, h);
-  const m = ctxOf(s).getImageData(0, 0, w, h);
+  const m = ctxOf(s).getImageData(0, 0, w, h), raw = m.data.slice();
   morph(m.data, w, h, 7, Math.max);
   morph(m.data, w, h, 7, Math.min);
+  const edge = rim(raw, m.data, w, h);
+  // 크고 진한 인쇄(제목 띠 등)를 그림자로 착각해 하얗게 날리지 않도록, 넓게 본 종이 밝기의 절반까지만 낮춘다
+  const w2 = Math.ceil(w / 5), h2 = Math.ceil(h / 5), s2 = canvas(w2, h2);
+  ctxOf(s).putImageData(m, 0, 0); ctxOf(s2).drawImage(s, 0, 0, w2, h2);
+  const m2 = ctxOf(s2).getImageData(0, 0, w2, h2);
+  morph(m2.data, w2, h2, 20, Math.max); morph(m2.data, w2, h2, 20, Math.min);
+  for (let y = 0, i = 0; y < h; y++) for (let a = 0; a < w; a++, i += 4) for (let ch = 0; ch < 3; ch++)
+    m.data[i + ch] = Math.max(m.data[i + ch], 0.5 * m2.data[((y / 5 | 0) * w2 + (a / 5 | 0)) * 4 + ch]);
   ctxOf(s).putImageData(m, 0, 0);
   const bg = canvas(W, H), bx = ctxOf(bg);
   bx.drawImage(s, 0, 0, W, H);
   bx.filter = `blur(${Math.max(1, Math.round(1 / k))}px)`;
   bx.drawImage(s, 0, 0, W, H);
   const img = x.getImageData(0, 0, W, H), d = img.data, b = bx.getImageData(0, 0, W, H).data;
-  const level = (v, lo, hi) => Math.max(0, Math.min(255, (v - lo) * 255 / (hi - lo)));
-  for (let i = 0; i < d.length; i += 4) {
-    const r = [0, 1, 2].map(ch => d[i + ch] * 255 / Math.max(1, b[i + ch]));
-    const g = 0.3 * r[0] + 0.59 * r[1] + 0.11 * r[2];
-    if (0.3 * b[i] + 0.59 * b[i + 1] + 0.11 * b[i + 2] < 35) { d[i] = d[i + 1] = d[i + 2] = 255; continue; }
-    for (let ch = 0; ch < 3; ch++)
-      d[i + ch] = mode === 'color' ? level(r[ch], 70, 232) : mode === 'gray' ? level(g, 70, 232) : level(g, 165, 215);
+  const [lo, hi] = mode === 'bw' ? [165, 215] : [96, 230], q = 255 / (hi - lo);   // Uint8Clamped 라 0~255는 저절로 맞춰진다
+  // 글씨를 또렷하게: 살짝 흐린 사진과의 차이를 더해 준다
+  bx.filter = `blur(${Math.max(1, Math.max(W, H) / 1400).toFixed(1)}px)`; bx.drawImage(c, 0, 0);
+  const soft = bx.getImageData(0, 0, W, H).data, am = mode === 'bw' ? 0 : 0.9;
+  for (let y = 0, i = 0; y < H; y++) for (let a = 0; a < W; a++, i += 4) {
+    const no = d[i + 3] < 255; d[i + 3] = 255;
+    if (no || edge[(y * k | 0) * w + (a * k | 0)]) { d[i] = d[i + 1] = d[i + 2] = 255; continue; }
+    const up = am * (0.3 * (d[i] - soft[i]) + 0.59 * (d[i + 1] - soft[i + 1]) + 0.11 * (d[i + 2] - soft[i + 2]));
+    const r = (d[i] + up) * 255 / Math.max(1, b[i]), g = (d[i + 1] + up) * 255 / Math.max(1, b[i + 1]), e = (d[i + 2] + up) * 255 / Math.max(1, b[i + 2]);
+    if (mode === 'color') { d[i] = (r - lo) * q; d[i + 1] = (g - lo) * q; d[i + 2] = (e - lo) * q; }
+    else d[i] = d[i + 1] = d[i + 2] = (0.3 * r + 0.59 * g + 0.11 * e - lo) * q;
   }
   x.putImageData(img, 0, 0);
   return o;
@@ -406,14 +593,21 @@ $('cam').onchange = e => load(e.target);
 })();
 $('file').onchange = e => load(e.target);
 $('cancel').onclick = () => show('start');
-$('full').onclick = () => { pts = allCorners(); drawCrop(); };
+$('fold').onclick = () => {   // 끔 → 가로로 접힘 → 세로로 접힘 → 끔
+  const v = !fold ? 0 : fold.v ? null : 1, mid = (a, b) => [0, 1].map(i => (pts[a][i] + pts[b][i]) / 2);
+  fold = v === null ? null : {v, p: v ? [mid(0, 1), mid(3, 2)] : [mid(0, 3), mid(1, 2)]};
+  drawCrop();
+};
+$('full').onclick = () => { fold = null; pts = allCorners(); drawCrop(); };
 $('rot').onclick = () => {
   const c = canvas(src.height, src.width), x = ctxOf(c), H = src.height;
   x.translate(H, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0);
-  pts = [3, 0, 1, 2].map(i => [H - pts[i][1], pts[i][0]]);
+  const turn = p => [H - p[1], p[0]];
+  pts = [3, 0, 1, 2].map(i => turn(pts[i]));
+  if (fold) fold = fold.v ? {v: 0, p: [turn(fold.p[1]), turn(fold.p[0])]} : {v: 1, p: fold.p.map(turn)};
   src = c; drawCrop();
 };
-$('scan').onclick = () => busy(() => { warped = warp(src, pts); show('result'); render(); });
+$('scan').onclick = () => busy(() => { warped = warp(src); show('result'); render(); });
 $('modes').onclick = e => { const m = e.target.dataset.m; if (m) busy(() => { mode = m; render(); $('msg').textContent = ''; }); };
 $('back').onclick = () => { show('edit'); drawCrop(); };
 $('add').onclick = () => { pages.push(jpegPage($('out'))); list(); show('start'); };
