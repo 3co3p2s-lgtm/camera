@@ -25,7 +25,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-sys
 #step{position:absolute;top:14px;right:14px;background:#ff6f91;padding:5px 12px;border-radius:14px;font-size:14px;font-weight:700;pointer-events:none}
 #palmDot{position:absolute;top:14px;left:14px;font-size:22px;opacity:.35;pointer-events:none;transition:opacity .15s}
 #palmDot.hit{opacity:1}
-#msg{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:7px 14px;border-radius:16px;font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .3s}
+#msg{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:7px 14px;border-radius:16px;font-size:13px;width:max-content;max-width:calc(100% - 20px);box-sizing:border-box;text-align:center;word-break:keep-all;pointer-events:none;transition:opacity .3s}
 #panel{flex:none;background:#0d0d0d;padding:6px 0 0}
 #panel.hide .pane{display:none}
 #tabs .tclose{position:absolute;right:10px;color:#aaa;font-size:13px;border:0}
@@ -290,7 +290,7 @@ const GEST_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_reco
 
 const SEG_MODEL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
-const VER = '2.4';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
+const VER = '2.5';   // 고칠 때마다 올리기: 열려 있는 옛 화면이 이 값을 보고 스스로 새로 열림
 const $ = id => document.getElementById(id);
 document.querySelectorAll('.ver').forEach(e => e.textContent = 'v' + VER);
 const vid = $('vid'), cv = $('gl'), mcv = $('mask');
@@ -1308,7 +1308,7 @@ $('mApp').classList.toggle('hid', !!APP); $('mApp').onclick = () => { location.h
 // 💕 캘린더 연결: 크롬에 있는 캘린더 주소를 설치형 앱에 한 번 넘겨줌 (비밀번호는 넘기지 않음)
 { const ex = (() => { try{ return localStorage.getItem('cp_exec') || ''; }catch(e){ return ''; } })(), b = $('mLink');
   b.textContent = APP ? '💕 캘린더 연결 방법' : '💕 설치한 앱에 캘린더 연결';
-  b.classList.toggle('hid', APP ? !!ex : !ex || !/link=1/.test(location.search));
+  b.classList.toggle('hid', APP ? !!ex : !ex);
   b.onclick = () => { $('menu').classList.add('hid');
     if(APP) toast("쓰시던 뽀샤캠을 열고 ⋯ 메뉴에서 '설치한 앱에 캘린더 연결'을 눌러 주세요", 8000);
     else location.href = `intent://couple?s=${encodeURIComponent(ex)}#Intent;scheme=ppossha;package=com.ppossha.cam;S.browser_fallback_url=${encodeURIComponent(new URL('./app/?old=1', location.href))};end`; }; }
