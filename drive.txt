@@ -1,0 +1,26 @@
+state => {"id":1,"result":{"result":{"type":"object","subtype":"error","className":"TypeError","description":"TypeError: Cannot read properties of null (reading 'innerText')\n    at <anonymous>:1:104","objectId":"-3634452225725685935.2.1"},"exceptionDetails":{"exceptionId":1,"text":"Uncaught","lineNumber":0,"columnNumber":103,"scriptId":"3","exception":{"type":"object","subtype":"error","className":"TypeError","description":"TypeError: Cannot read properties of null (reading 'innerText')\n    at <anonymous>:1:104","objectId":"-3634452225725685935.2.2"}}}}
+reload => false
+volume up shoots => false
+volume up again saves => [
+  false,
+  `{"id":1,"result":{"result":{"type":"object","subtype":"error","className":"TypeError","description":"TypeError: Cannot read properties of null (reading 'textContent')\\n    at <anonymous>:1:31","objectId":"-3634452225725685935.3.1"},"exceptionDetails":{"exceptionId":173,"text":"Uncaught","lineNumber":0,"columnNumber":30,"scriptId":"7","exception":{"type":"object","subtype":"error","className":"TypeError","description":"TypeError: Cannot read properties of null (reading 'textContent')\\n    at <anonymous>:1:31","objectId":"-3634452225725685935.3.2"}}}}`
+]
+volume down shoots => false
+back closes preview ERR no page
+remote Enter shoots ERR no page
+video ERR no page
+share ERR no page
+gallery picker ERR no page
+scan pdf ERR no page
+chrome hands calendar over => true
+calendar login => [
+  '["https://3co3p2s-lgtm.github.io/camera/couple/?c=1798684705659","https://script.google.com/macros/s/TEST_ab-1/exec"]',
+  true
+]
+photo to calendar => [
+  '💕 캘린더로 1장',
+  true,
+  '[[31102,{"lat":37.5,"lng":127,"date":"2026-12-31"}]]'
+]
+calendar save + back => [ '💾 1장을 갤러리에 저장했어요', true, 'https://3co3p2s-lgtm.github.io/camera/' ]
+back at home exits => topResumedActivity=ActivityRecord{5e0bf93 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity t10}

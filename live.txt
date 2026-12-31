@@ -1,0 +1,9 @@
+10b920a589e08304db762e59b6047c76050db6510e114a58d5d3938ef7391ad2  live.apk
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+    versionName=1.1
+Row: 0 _display_name=우리캘린더_시험.jpg, _size=1299
+Row: 1 _display_name=ppossha_20261231_024113.jpg, _size=33149
+volume_music=5
