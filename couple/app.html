@@ -1724,7 +1724,7 @@ function chPhoto(id){
     <div class="acts"><button class="btn gray" onclick="closeModal()">닫기</button><button class="btn" onclick="chSave('${m['파일ID']}')">💾 저장</button></div></div>`);
   (async()=>{ try{ let u = await IDB.get('cf:'+m['파일ID']); if(!u){ const th = await IDB.get('cf:'+m['썸네일ID']); if(th && $('#chFull')) $('#chFull').src = th; u = await api('chatFile', key(), m['파일ID']); IDB.set('cf:'+m['파일ID'], u); } if($('#chFull')) $('#chFull').src = u; }catch(e){} })();
 }
-async function chSave(fid){ try{ let u = await IDB.get('cf:'+fid); if(!u) u = await api('chatFile', key(), fid); const a = document.createElement('a'); a.href = u; a.download = `chat_${fid.slice(0,6)}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('⚠️ 저장 실패'); } }
+async function chSave(fid){ try{ let u = await IDB.get('cf:'+fid); if(!u) u = await api('chatFile', key(), fid); if(window.PposhaApp) return saveFiles([new File([dataUrlToBlob(u)], `chat_${fid.slice(0,6)}.jpg`, {type:'image/jpeg'})]); const a = document.createElement('a'); a.href = u; a.download = `chat_${fid.slice(0,6)}.jpg`; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('⚠️ 저장 실패'); } }
 function chBind(){
   const box = $('#chL');
   const start = e=>{ if(e.type==='mousedown' && e.button!==0) return; const c = e.target.closest('.qm'); if(!c || e.target.closest('button,a,.ani')) return; chPress = setTimeout(()=>{ chPress = null; if(navigator.vibrate) navigator.vibrate(15); chMenu(c.dataset.id); }, 450); };
@@ -2436,8 +2436,16 @@ async function downloadPhotos(ids){
       <div class="acts"><button class="btn gray" onclick="closeModal()">닫기</button><button class="btn" onclick="shareDl()">사진 앱에 저장</button></div>`);
   } else saveFiles(files);
 }
+// 설치형 뽀샤캠 안에서 열렸을 때: 사진을 앱에 넘겨 갤러리에 저장, 뒤로 가기는 열린 창부터 닫기
+async function appSave(blob, name){
+  const A = window.PposhaApp, id = A.begin(name, blob.type || 'image/jpeg'); if(id < 0) return false;
+  for(let i=0, n=3*262144; i<blob.size; i+=n){ const u = await readFile(blob.slice(i, i+n)); if(!A.append(id, u.slice(u.indexOf(',')+1))) return false; }
+  return A.finish(id, false);
+}
+window.appBack = ()=>{ if(!$('#modal').hidden){ closeModal(); return true; } if(CH.open){ history.back(); return true; } return false; };
 function shareDl(){ navigator.share({files:S.dl}).then(()=>closeModal()).catch(e=>{ if(e.name!=='AbortError') saveFiles(S.dl); }); }
 async function saveFiles(files){
+  if(window.PposhaApp){ let n = 0; for(const f of files) if(await appSave(f, f.name).catch(()=>false)) n++; toast(n ? `💾 ${n}장을 갤러리에 저장했어요` : '⚠️ 저장 실패'); return; }
   for(const f of files){
     const u = URL.createObjectURL(f), a = document.createElement('a');
     a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
