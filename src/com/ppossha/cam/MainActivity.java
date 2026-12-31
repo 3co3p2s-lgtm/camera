@@ -2,6 +2,7 @@ package com.ppossha.cam;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -28,6 +29,8 @@ public class MainActivity extends Activity {
   WebView web;
   ValueCallback<Uri[]> picking;
   Uri shot;
+  GeolocationPermissions.Callback geo;
+  String geoFrom;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -59,6 +62,11 @@ public class MainActivity extends Activity {
         }
         if (ok.isEmpty()) r.deny(); else r.grant(ok.toArray(new String[0]));
       }
+      @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+        if (!HOST.equals(Uri.parse(origin).getHost())) { cb.invoke(origin, false, false); return; }
+        if (located()) { cb.invoke(origin, true, false); return; }
+        geo = cb; geoFrom = origin; requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+      }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (picking != null) picking.onReceiveValue(null);
         picking = cb; shot = null;
@@ -73,12 +81,30 @@ public class MainActivity extends Activity {
     });
     setContentView(web);
     web.setFocusableInTouchMode(true); web.requestFocus();   // 포커스가 없으면 첫 Enter를 안드로이드가 삼킴
-    if (has(Manifest.permission.CAMERA) && has(Manifest.permission.RECORD_AUDIO)) web.loadUrl(HOME);
+    if (has(Manifest.permission.CAMERA) && has(Manifest.permission.RECORD_AUDIO)) start();
     else requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 1);
   }
 
   boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
-  @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { web.loadUrl(HOME); }
+  boolean located() { return has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION); }
+  @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
+    if (c == 1) start(); else if (geo != null) { geo.invoke(geoFrom, located(), false); geo = null; }
+  }
+
+  void start() { web.loadUrl(HOME); link(getIntent()); }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); link(i); }
+
+  /** 크롬에 있는 캘린더 주소를 받아 이 앱에도 연결. 다른 곳에서 몰래 바꾸지 못하게 꼭 물어본다 */
+  void link(Intent i) {
+    Uri d = i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 ? null : i.getData();
+    if (d == null || !"ppossha".equals(d.getScheme())) return;
+    setIntent(new Intent());   // 화면이 다시 만들어져도 또 묻지 않게
+    String s = d.getQueryParameter("s");
+    if (s == null || !s.matches("https://script\\.google\\.com/[\\w./-]+/exec")) return;
+    new AlertDialog.Builder(this).setTitle("💕 캘린더 연결").setMessage("우리 캘린더를 이 앱에 연결할까요?\n직접 누른 것이 아니면 취소해 주세요.")
+      .setNegativeButton("취소", null)
+      .setPositiveButton("연결", (x, y) -> web.loadUrl(HOME + "couple/?c=" + System.currentTimeMillis() + "#s=" + Uri.encode(s))).show();
+  }
 
   @Override protected void onActivityResult(int c, int result, Intent data) {
     if (picking == null) return;
