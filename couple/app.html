@@ -167,6 +167,12 @@ main{padding:14px 14px 0}
 .vprev{margin-top:8px;background:var(--accl);border-radius:12px;padding:8px}
 .vprev audio{width:100%;height:36px;margin-bottom:4px}
 .seen{white-space:nowrap}.seen.on{color:#2e9d5b;font-weight:700}
+/* 오목 */
+.omc{padding:12px 8px}.omb{display:block;width:100%;background:#eec27e;border-radius:10px;margin:8px 0;touch-action:manipulation}
+.omp{display:flex;align-items:center;gap:5px;padding:8px 10px;border-radius:12px;border:2px solid transparent;background:var(--accl);font-size:.93em}.omp.on{border-color:var(--acc)}.omp span{margin-left:auto;color:var(--sub);font-size:.87em}
+.omm{text-align:center;font-weight:700;margin:10px 0 2px}.omu{background:var(--accl);border-radius:12px;padding:10px;text-align:center;margin-top:8px;font-size:.93em}.omu .row{margin-top:8px}
+.omc .btn:disabled{opacity:.45}.omh{text-align:center;font-size:11px;margin-top:8px}
+.chom{padding:9px 12px;text-align:center;background:var(--accl);color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
 /* 채팅 */
 nav button{position:relative}
 nav .cnt{position:absolute;top:3px;left:50%;margin-left:6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#e5484d;color:#fff;font-size:10px;font-style:normal;font-weight:700;line-height:17px}
@@ -494,6 +500,7 @@ nav button.hasb span::after{content:'';position:absolute;right:-5px;top:0;width:
 <div id="toast"></div>
 <div id="chat" hidden>
   <div class="chd"><button class="chb" onclick="closeChat()">‹</button><div class="cht"><b id="chN"></b><small id="chS"></small></div><button class="chb" onclick="chDisconnect();chConnect()" title="다시 연결">↻</button></div>
+  <div id="chOm" class="chom" hidden onclick="closeChat();goMore('game')">🎮 오목, 내 차례예요 · 두러 가기 ›</div>
   <div id="chL" class="chl"></div>
   <div id="chRec" class="chrec" hidden><span class="recdot"></span> 녹음 중 <b id="chRecT">0:00</b><button class="btn gray" onclick="chRecCancel()">취소</button><button class="btn" onclick="chRecStop()">보내기</button></div>
   <div id="chPv" class="chpv" hidden></div>
@@ -512,7 +519,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const FRONT_VER = 'v3.21.1';
+const FRONT_VER = 'v3.22.0';
 const CAM_URL = 'https://3co3p2s-lgtm.github.io/camera/';
 const APP_PAGE = 'https://3co3p2s-lgtm.github.io/camera/couple/';
 const IS_GAS = !!(window.GAS_MODE || (window.google && google.script && google.script.run));
@@ -1479,15 +1486,19 @@ function chConnect(){
     else if(fresh.length && CH.ready){ const m = fresh[fresh.length-1]; toast(`💬 ${nm(chOt())}: ${chPreview(m)}`); }
     CH.ready = true; chBadge();
   });
-  CH.es2 = chStream(fbUrl('s'), (path, data)=>{
+  CH.es2 = chStream(fbUrl('s'), (path, data, patch)=>{
     const seg = path.split('/').filter(Boolean);
-    if(!seg.length) CH.st = data || {};
-    else if(seg.length === 1) CH.st[seg[0]] = data || {};
-    else { CH.st[seg[0]] = Object.assign({}, CH.st[seg[0]], {[seg[1]]: data}); }
+    if(!seg.length && !patch) CH.st = data || {};
+    else {   // 깊은 경로까지 그대로 반영 (null 은 삭제)
+      const put = (o, k, v) => { if(v === null) delete o[k]; else o[k] = v; }, dig = (o, k) => (o[k] && typeof o[k]==='object') ? o[k] : (o[k] = {});
+      if(patch){ const o = seg.reduce(dig, CH.st); Object.entries(data||{}).forEach(([k,v])=>put(o, k, v)); }
+      else put(seg.slice(0,-1).reduce(dig, CH.st), seg[seg.length-1], data);
+    }
+    CH.stOk = true; omSync();
     if(CH.open){ chRender(); chStatus(); } chBadge(); chStore();
   });
 }
-function chDisconnect(){ [CH.es, CH.es2].forEach(e=>{ if(e) e.close(); }); CH.es = CH.es2 = null; CH.live = false; CH.ready = false; }
+function chDisconnect(){ [CH.es, CH.es2].forEach(e=>{ if(e) e.close(); }); CH.es = CH.es2 = null; CH.live = false; CH.ready = false; CH.stOk = false; }
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ chDisconnect(); if(CH.open) chOnline(false); } else if(S.d && CH.room){ chConnect(); if(CH.open) chOnline(true); } });
 async function chLoadCache(){
   if(CH.cacheTried) return; CH.cacheTried = true;
@@ -2739,13 +2750,14 @@ async function addSec(){ const t=$('#sT').value.trim(); if(!t) return toast('내
 async function delSec(id){ if(!confirm('삭제할까요?')) return; await mutate('deleteSecret', id); }
 
 /* ── 더보기 탭 ── */
-const MORE_TABS = [['wish','⭐ 위시'],['roul','🎲 룰렛'],['map','🗺️ 지도'],['rep','📊 리포트']];
+const MORE_TABS = [['wish','⭐ 위시'],['roul','🎲 룰렛'],['map','🗺️ 지도'],['game','🎮 게임'],['rep','📊 리포트']];
 function goMore(t){ closeModal(); S.more=t; go('more'); }
 function renderMore(){
   const seg = `<div class="seg">${MORE_TABS.map(([k,n])=>`<button class="${k===S.more?'on':''}" onclick="S.more='${k}';renderMore()">${n}</button>`).join('')}</div>`;
   if(S.more==='wish'){ renderWish(); $('#main').insertAdjacentHTML('afterbegin', seg); return; }
   if(S.more==='map'){ $('#main').innerHTML = seg + mapShell(); initMap(); return; }
-  $('#main').innerHTML = seg + ({roul:renderRoul, rep:renderRep})[S.more]();
+  $('#main').innerHTML = seg + ({roul:renderRoul, rep:renderRep, game:renderGame})[S.more]();
+  if(S.more==='game'){ omDraw(); omSeen(); return; }
   if(S.more==='roul') drawWheel(); else loadThumbs();
 }
 
@@ -2790,6 +2802,134 @@ function roulResult(t){
     <div class="acts">${wish?`<button class="btn gray" onclick="mutate('toggleWish','${wish.ID}').then(()=>{closeModal();toast('위시 달성! 🎉')})">⭐ 위시 완료</button>`:''}
       <button class="btn gray" onclick="openEvent(null,'${ymd(today())}','데이트');$('#eT').value=S.rr">📅 일정으로</button><button class="btn" onclick="closeModal();spin()">다시!</button></div>`);
 }
+
+/* ── 🎮 미니게임 · 오목 ──
+   채팅과 같은 실시간 통로의 s/g 아래에 저장 (따로 연결을 더 만들지 않음)
+   omok = {id, b:흑을 잡은 사람, s1·s2:지난 판까지 승수, m0·m1…:'판ID.칸번호', x:기권한 사람, u:무르기 부탁 '판ID.누가.몇수째.어디까지'} */
+const OMN = 15, OMD = [[1,0],[0,1],[1,1],[1,-1]];
+const OMS = {sel:-1, key:null, on:0};
+const omG = () => (CH.st.g && CH.st.g.omok) || null;
+const omOther = c => c==='1' ? '2' : '1';
+const omVis = () => !!S.d && S.tab==='more' && S.more==='game' && !document.hidden && !CH.open;
+const omAt = (bd,x,y) => x<0||y<0||x>=OMN||y>=OMN ? -1 : bd[y*OMN+x];
+function omLine(bd, p, d, c){   // p를 지나는 같은 색 연속 돌 + 양 끝이 비었는지
+  const x = p%OMN, y = (p/OMN)|0, L = [p], ends = [];
+  [1,-1].forEach(s=>{ let k = s; while(omAt(bd, x+d[0]*k, y+d[1]*k)===c){ L.push((y+d[1]*k)*OMN+x+d[0]*k); k += s; } ends.push(omAt(bd, x+d[0]*k, y+d[1]*k)===0); });
+  return {L, open: ends[0] && ends[1]};
+}
+const omWin = (bd, p, c) => OMD.map(d=>omLine(bd, p, d, c).L).find(L=>L.length>=5) || null;
+function om33(bd0, p, c){   // 열린 3이 두 개 이상 생기는 자리인지 (5목이 되면 괜찮음)
+  const bd = bd0.slice(); bd[p] = c; if(omWin(bd, p, c)) return false;
+  const x = p%OMN, y = (p/OMN)|0;
+  return OMD.filter(d=>{
+    if(omLine(bd, p, d, c).L.length>=4) return false;
+    for(let k=-3;k<=3;k++){ const a = x+d[0]*k, b = y+d[1]*k; if(omAt(bd,a,b)!==0) continue;
+      const q = b*OMN+a; bd[q] = c; const r = omLine(bd, q, d, c); bd[q] = 0;
+      if(r.L.length===4 && r.open && r.L.includes(p)) return true; }
+    return false; }).length >= 2;
+}
+function omState(){
+  const g = omG(); if(!g || !g.id) return null;
+  const mv = [], bd = Array(OMN*OMN).fill(0);
+  for(let n=0; typeof g['m'+n]==='string' && g['m'+n].startsWith(g.id+'.'); n++){ const p = +g['m'+n].slice(g.id.length+1); mv.push(p); bd[p] = n%2 ? 2 : 1; }
+  const n = mv.length, last = n ? mv[n-1] : -1, b = String(g.b);
+  const line = n ? omWin(bd, last, bd[last]) : null;
+  const win = g.x ? omOther(String(g.x)) : line ? (n%2 ? b : omOther(b)) : '';
+  const over = !!win || n===OMN*OMN, turn = over ? '' : (n%2 ? omOther(b) : b);
+  const sc = {1:(+g.s1||0)+(win==='1'?1:0), 2:(+g.s2||0)+(win==='2'?1:0)};
+  const u = String(g.u||'').split('.'), undo = !over && u[0]===g.id && +u[2]===n ? {by:u[1], to:+u[3]} : null;
+  return {g, mv, bd, n, last, b, line, win, over, turn, sc, undo};
+}
+const omMine = () => { const o = omState(); return !!o && !o.over && (o.turn===S.me || !!(o.undo && o.undo.by!==S.me)); };
+function omNote(txt){ const at = (CH.st.g && CH.st.g['on'+oth()]) || 0; if(Date.now()-at < 30000) return; api('pushNotify', key(), 'text', '🎮 오목 · ' + txt).catch(()=>{}); }
+// 화면에 먼저 반영하고 저장, 실패하면 되돌림
+async function omPatch(p){
+  if(!CH.stOk){ toast('연결 중이에요. 잠시 뒤 다시 눌러주세요'); return false; }
+  const g = omG(), old = Object.assign({}, g);
+  Object.entries(p).forEach(([k,v])=>{ if(v===null) delete g[k]; else g[k] = v; });
+  OMS.sel = -1; omSync();
+  try{ await fbReq('s/g/omok', 'PATCH', p); return true; }
+  catch(e){ const c = omG(); if(c && c.id===old.id){ Object.keys(p).forEach(k=>{ if(k in old) c[k] = old[k]; else delete c[k]; }); omSync(); } toast('⚠️ 저장하지 못했어요: ' + (e.message||e)); return false; }
+}
+async function omNew(){
+  if(!CH.stOk) return toast('연결 중이에요. 잠시 뒤 다시 눌러주세요');
+  const o = omState(); if(o && !o.over) return;
+  const b = !o ? S.me : o.win ? omOther(o.win) : omOther(o.b);   // 진 사람이 먼저(흑)
+  const g = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5), b, s1:o?o.sc[1]:0, s2:o?o.sc[2]:0}, old = omG();
+  CH.st.g = Object.assign({}, CH.st.g, {omok:g}); OMS.sel = -1; omSync();
+  try{ await fbReq('s/g/omok', 'PUT', g); omNote('한 판 하자! ' + (b===S.me ? '내가 먼저 둘게' : '먼저 둬')); }
+  catch(e){ if(omG() && omG().id===g.id){ if(old) CH.st.g.omok = old; else delete CH.st.g.omok; omSync(); } toast('⚠️ 시작하지 못했어요: ' + (e.message||e)); }
+}
+function omTap(ev){
+  const o = omState(); if(!o || o.over) return;
+  if(o.turn!==S.me) return toast(`${nm(oth())}님 차례예요`);
+  const r = $('#omB').getBoundingClientRect(), f = v => Math.max(0, Math.min(OMN-1, Math.floor(v*OMN)));
+  const p = f((ev.clientY-r.top)/r.height)*OMN + f((ev.clientX-r.left)/r.width);
+  if(o.bd[p]) return;
+  if(p===OMS.sel) return omPut();
+  OMS.sel = p; omDraw();
+}
+async function omPut(){
+  const o = omState(), p = OMS.sel; if(!o || o.turn!==S.me || p<0 || o.bd[p]) return;
+  const c = o.n%2 ? 2 : 1;
+  if(om33(o.bd, p, c)) return toast('🚫 3-3 자리라 둘 수 없어요');
+  if(!await omPatch({['m'+o.n]: o.g.id+'.'+p, u:null})) return;
+  const a = omState(); omNote(a && a.win===S.me ? '내가 이겼다! 🎉' : '네 차례야');
+}
+function omResign(){ const o = omState(); if(o && !o.over && confirm('이번 판을 기권할까요?')) omPatch({x:S.me}).then(k=>k && omNote('내가 졌어 🏳️')); }
+const omBack = o => { const to = o.n - (o.turn===S.me ? 2 : 1); return to>=0 ? to : -1; };
+function omAsk(){ const o = omState(); if(!o || o.over || omBack(o)<0) return; omPatch({u:[o.g.id, S.me, o.n, omBack(o)].join('.')}).then(k=>k && omNote('한 수만 물러줘 🙏')); }
+function omAns(ok){
+  const o = omState(); if(!o || !o.undo || o.undo.by===S.me) return;
+  const p = {u:null}; if(ok) for(let i=o.undo.to;i<o.n;i++) p['m'+i] = null;
+  omPatch(p);
+}
+function omSvg(o){
+  const W = OMN*20, at = p => [p%OMN*20+10, ((p/OMN)|0)*20+10];
+  let h = '', c;
+  for(let i=0;i<OMN;i++) h += `<path d="M10 ${i*20+10}H${W-10}M${i*20+10} 10V${W-10}"/>`;
+  h = `<g stroke="#8a6230" stroke-width=".8">${h}</g>` + [3,7,11].flatMap(y=>[3,7,11].map(x=>`<circle cx="${x*20+10}" cy="${y*20+10}" r="2" fill="#8a6230"/>`)).join('');
+  const st = (p, b, op) => { c = at(p); return `<circle cx="${c[0]}" cy="${c[1]}" r="8.8" fill="${b?'#222':'#fff'}" stroke="${b?'#000':'#999'}" stroke-width=".7" opacity="${op}"/>`; };
+  o.mv.forEach((p,i)=>{ h += st(p, i%2===0, 1); });
+  if(o.line) o.line.forEach(p=>{ c = at(p); h += `<circle cx="${c[0]}" cy="${c[1]}" r="8.8" fill="none" stroke="#ff3d6e" stroke-width="2.4"/>`; });
+  else if(o.n){ c = at(o.last); h += `<circle cx="${c[0]}" cy="${c[1]}" r="2.8" fill="#ff3d6e"/>`; }
+  if(OMS.sel>=0 && o.turn===S.me && !o.bd[OMS.sel]){ c = at(OMS.sel); h += `<path d="M${c[0]} 0V${W}M0 ${c[1]}H${W}" stroke="#ff3d6e" stroke-width=".8" opacity=".6"/>` + st(OMS.sel, o.n%2===0, .6); }
+  return `<svg id="omB" class="omb" viewBox="0 0 ${W} ${W}" onclick="omTap(event)">${h}</svg>`;
+}
+function omDraw(){
+  const el = $('#omBox'); if(!el) return;
+  if(!CH.room && !chInit()){ el.innerHTML = '<div class="empty">연결 중이에요…</div>'; return; }
+  const o = omState(), me = S.me, ot = esc(nm(oth()));
+  if(!o){ el.innerHTML = `<div class="empty">${CH.stOk?`${ot}님과 각자 폰에서 두는 오목이에요<br>다섯 개를 먼저 이으면 이겨요`:'연결 중이에요…'}</div>${CH.stOk?'<button class="btn full" onclick="omNew()">⚫ 시작하기 (내가 먼저)</button>':''}`; return; }
+  const pl = c => `<div class="omp ${o.turn===c?'on':''}">${o.b===c?'⚫':'⚪'} <b>${esc(nm(c))}</b><span>${o.sc[c]}승</span></div>`;
+  const msg = o.over ? (o.win ? (o.win===me ? '🎉 이겼어요!' : `${ot}님이 이겼어요`) + (o.g.x ? ' (기권)' : '') : '비겼어요') : o.turn===me ? '내 차례예요' : `${ot}님이 생각 중이에요`;
+  const ask = o.undo && (o.undo.by===me ? '<div class="omu">무르기를 부탁했어요. 답을 기다리는 중…</div>'
+    : `<div class="omu">${ot}님이 한 수 물러달래요<div class="row"><button class="btn" onclick="omAns(1)">물러주기</button><button class="btn gray" onclick="omAns(0)">안 돼!</button></div></div>`);
+  el.innerHTML = `<div class="row">${pl(me)}${pl(oth())}</div><div class="omm">${msg}</div>${ask||''}${omSvg(o)}` + (o.over
+    ? `<button class="btn full" onclick="omNew()">🔄 한 판 더 (진 사람이 먼저)</button>`
+    : `<button class="btn full" onclick="omPut()" ${OMS.sel>=0 && o.turn===me?'':'disabled'}>여기에 두기</button>
+       <div class="row" style="margin-top:8px"><button class="btn gray" onclick="omAsk()" ${omBack(o)<0||o.undo?'disabled':''}>↩️ 무르기 부탁</button><button class="btn gray" onclick="omResign()">🏳️ 기권</button></div>`)
+    + '<div class="muted omh">놓을 자리를 누르고 한 번 더 누르면 돌이 놓여요 · 3-3 자리는 둘 수 없어요</div>';
+}
+const renderGame = () => '<div class="card omc"><h3>⚫⚪ 오목</h3><div id="omBox"></div></div>';
+function omSync(){   // 판이 바뀌었을 때: 화면 · 배지 · 알림 한 번에
+  if(!S.d) return;
+  const o = omState(), k = o ? [o.g.id, o.n, o.g.x||'', o.undo?o.undo.by:''].join() : '', first = OMS.key===null, chg = k!==OMS.key;
+  if(CH.stOk) OMS.key = k;
+  const mine = omMine(), b = $('nav [data-t=more]'); if(b) b.classList.toggle('hasb', mine);
+  const c = $('#chOm'); if(c) c.hidden = !mine;
+  if(omVis()){ if(chg && o && o.bd[OMS.sel]) OMS.sel = -1; if(chg && !first && mine && navigator.vibrate) navigator.vibrate(20); omDraw(); return; }
+  if(!chg || first) return;
+  if(o && mine) toast('🎮 오목: 내 차례예요'); else if(o && o.over && o.win!==S.me) toast('🎮 오목 한 판이 끝났어요');
+  if(S.tab==='home') softRender();
+}
+// 오목 화면을 보고 있다는 표시 (보고 있으면 휴대폰 알림을 보내지 않음)
+function omSeen(){
+  if(!CH.room) return; const v = omVis(), now = Date.now();
+  if(v && now-OMS.on > 20000){ OMS.on = now; fbReq('s/g/on'+S.me, 'PUT', {'.sv':'timestamp'}).catch(()=>{}); }
+  else if(!v && OMS.on){ OMS.on = 0; fbReq('s/g/on'+S.me, 'PUT', 0).catch(()=>{}); }
+}
+setInterval(omSeen, 2000); document.addEventListener('visibilitychange', omSeen);
 
 /* ── 우리 지도 ── */
 let LMAP = null, LMK = {};
@@ -2927,6 +3067,7 @@ function homeExtras(){
   let h = qTeaser();
   const ts = ymd(today()), opened = (S.d.capsules||[]).filter(c=>c['열림']==='Y' && dDiff_(c['열람일'],ts)<=7);
   if(opened.length) h += `<div class="card notice" onclick="goUs('cap')">💌 타임캡슐 ${opened.length}통이 열렸어요! <span class="muted">보러 가기 ›</span></div>`;
+  if(omMine()) h += `<div class="card notice" onclick="goMore('game')">🎮 오목, 내 차례예요 <span class="muted">두러 가기 ›</span></div>`;
   const nc = usAlert('cpn');
   if(nc) h += `<div class="card notice" onclick="goUs('cpn')">🎟️ 쓸 수 있는 쿠폰이 ${nc}장 있어요 <span class="muted">›</span></div>`;
   return h;
